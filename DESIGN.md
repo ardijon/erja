@@ -44,7 +44,7 @@ Token table (implemented in `globals.css`):
 
 ## 5. Page-level design intent
 
-**Home (`/`)** — single scrolling page, sections in order: Profile hero (photo, name, title, years, insured count, satisfaction score) → Needs Calculator (interactive, shows result inline, CTA to submit lead) → FAQ preview (3–4 top questions + "see all" link to `/faq`) → Referral CTA (share-your-link block, visible to anyone who arrives via `/r/[code]`) → Footer (contact, WhatsApp float button persists across whole page).
+**Home (`/`)** — single scrolling page, sections in order: Profile hero (photo, name, title, years, insured count, satisfaction score) → Needs Calculator (interactive, shows result inline, CTA to submit lead) → FAQ preview (3–4 top questions + "see all" link to `/faq`) → «معرفی به دوستان» block: referred visitors see who introduced them and can clear it; direct visitors who are insured can request their own introduction link → Footer (contact, WhatsApp float button persists across whole page).
 
 **Site header (public pages)** — right cluster next to the theme toggle: a lock icon button linking to `/admin/dashboard` (server redirects to `/admin/login` when unauthenticated). This is the single management entry point; no visible "admin" text link anywhere on public pages.
 
@@ -52,11 +52,11 @@ Token table (implemented in `globals.css`):
 
 **FAQ (`/faq`)** — category picker (chips: خسارت، تمدید، تغییر اطلاعات، …) filters an accordion list below. All content from `/content/faq.ts`. A persistent note above the list states answers are written and approved by the agent, not AI-generated — this is a trust/compliance signal, keep it visible, don't bury it in a tooltip.
 
-**Referral landing (`/r/[code]`)** — no distinct UI; sets a cookie server-side then redirects to `/`. If the code is invalid, redirect to `/` without attribution (fail silently, no error page).
+**Referral landing (`/r/[code]` → `/ref/[code]`)** — sets the signed attribution cookie server-side (latest explicit link wins, 30-day attribution window; the link itself does not expire), then shows who introduced the friend, the privacy assurance that the referrer learns nothing about their finances or consultation result, one calculator CTA, and a «بدون معرفی ادامه می‌دهم» clear action. Invalid code: generic welcome without attribution.
 
 **Admin login (`/admin/login`)** — single password field, no username, no "forgot password" flow (agent resets via env var + redeploy).
 
-**Admin dashboard (`/admin/dashboard`)** — two blocks: "Top Referrers" table (name, click count, lead count, sorted desc) and "Leads" table (name, phone, source referrer if any, calculator estimate if any, status, created date). No charts needed at this scale — plain tables.
+**Admin dashboard (`/admin/dashboard`)** — «معرفی به دوستان» block first: create an insured's introduction link (name + phone), approve link requests from insureds, act on fresh high ratings, and send ready messages with labeled buttons (copy/share/WhatsApp/Telegram/preview/QR). Referrer rows show plain-language results («۳ درخواست مشاوره، ۱ بیمه‌نامه») — no code/click/conversion columns and no icon-only actions. Policy issuance prompts a thank-you to the original referrer and the new insured's own introduction message. Leads table below. No charts needed at this scale — plain tables.
 
 ## 6. States to design for every data-driven component
 Loading skeleton, empty state (e.g., zero referrers yet), and error state (form submit failure) — use shadcn `Skeleton` and a shared `EmptyState` component; don't leave any list/table without all three.

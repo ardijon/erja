@@ -74,7 +74,7 @@ export function CopyLinkButton({
       }}
     >
       {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-      {size === "sm" ? <span className="sr-only">{label}</span> : null}
+      {size === "sm" ? <span>{copied ? "کپی شد" : label}</span> : null}
     </Button>
   );
 }
@@ -116,7 +116,7 @@ export function ShareLinkButton({
       }}
     >
       {copied ? <Check className="size-4 text-success" aria-hidden /> : <Share2 className="size-4" aria-hidden />}
-      <span className="sr-only">اشتراک‌گذاری لینک</span>
+      <span>اشتراک‌گذاری</span>
     </Button>
   );
 }

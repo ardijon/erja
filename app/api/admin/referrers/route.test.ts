@@ -10,6 +10,7 @@ vi.mock("@/lib/db", () => ({
   prisma: {
     referrer: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       create: vi.fn(),
       delete: vi.fn(),
     },
@@ -36,6 +37,7 @@ const mockedVerify = vi.mocked(verifySession);
 const mockedPrisma = prisma as unknown as {
   referrer: {
     findUnique: ReturnType<typeof vi.fn>;
+    findFirst: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
   };
@@ -96,6 +98,7 @@ describe("POST /api/admin/referrers", () => {
       id: "r1",
       code: "ABC234",
       displayName: "احمدی",
+      phone: null,
       createdAt: new Date("2026-09-02T00:00:00Z"),
     } as never);
 
@@ -104,8 +107,29 @@ describe("POST /api/admin/referrers", () => {
     const data = (await res.json()) as { referrer: { code: string } };
     expect(data.referrer.code).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
     expect(mockedPrisma.referrer.create).toHaveBeenCalledWith({
-      data: { code: expect.any(String), displayName: "احمدی" },
+      data: { code: expect.any(String), displayName: "احمدی", phone: null },
     });
+  });
+  it("شماره نامعتبر → 400 و لینکی ساخته نمی‌شود", async () => {
+    const res = await POST(makePost({ displayName: "احمدی", phone: "021123" }));
+    expect(res.status).toBe(400);
+    expect(mockedPrisma.referrer.create).not.toHaveBeenCalled();
+  });
+
+  it("همان شماره دوباره → همان لینک قبلی، بدون ساخت لینک دوم", async () => {
+    mockedPrisma.referrer.findFirst.mockResolvedValue({
+      id: "r1",
+      code: "ABC234",
+      displayName: "احمدی",
+      phone: "09123456789",
+      createdAt: new Date("2026-09-02T00:00:00Z"),
+    } as never);
+    const res = await POST(makePost({ displayName: "احمدی", phone: "+98 912 345 6789" }));
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { alreadyExisted: boolean; referrer: { code: string } };
+    expect(data.alreadyExisted).toBe(true);
+    expect(data.referrer.code).toBe("ABC234");
+    expect(mockedPrisma.referrer.create).not.toHaveBeenCalled();
   });
 });
 

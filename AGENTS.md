@@ -36,7 +36,7 @@ All client-specific text (name, bio, stats, FAQ entries, WhatsApp opener message
 The Q&A / "quick answer assistant" section renders only pre-written, agent-approved static text from `/content/faq.ts`. No LLM call, no dynamic generation, ever — this is a compliance requirement (insurance answer accuracy), not a style preference.
 
 ### 2.5 Referral integrity
-Referral attribution (`/r/[code]` → cookie → lead form submit) must be tamper-resistant enough for informal use (signed cookie, server-set) but this is NOT a payments/rewards system. No monetary reward logic is implemented in code — see ARCHITECTURE.md open note on compliance with بیمه مرکزی rules.
+Referral attribution («معرفی به دوستان»: `/r/[code]` → cookie → lead form submit) must be tamper-resistant enough for informal use (signed cookie, server-set) but this is NOT a payments/rewards system. No monetary reward logic is implemented in code — see ARCHITECTURE.md open note on compliance with بیمه مرکزی rules. The three roles must stay separate in UI copy: agent, referring insured, referred friend. The latest explicit referral link wins and the friend can clear it. Never send a referrer click/lead/policy counts or another person's consultation result; ready messages live in `lib/referral-messages.ts`. A converted lead's own referrer profile (`sourceLeadId`) is separate from that lead's attribution (`referrerId`) — never make a lead its own referrer.
 
 ### 2.6 Incremental Verification
 After any code change, run `pnpm verify` (runs `tsc --noEmit`, `eslint`, `vitest run`). Do not proceed to the next step if it fails.

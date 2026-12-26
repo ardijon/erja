@@ -36,6 +36,7 @@ export async function GET(): Promise<NextResponse> {
       id: r.id,
       code: r.code,
       displayName: r.displayName,
+      phone: r.phone,
       clicks: r._count.clicks,
       leads: r._count.leads,
       createdAt: r.createdAt.toISOString(),
@@ -88,6 +89,7 @@ export async function GET(): Promise<NextResponse> {
       referrerCode: l.referrer?.code ?? null,
       referrerDisplayName: l.referrer?.displayName ?? null,
       status: l.status,
+      policyNumber: l.policyNumber,
       createdAt: l.createdAt.toISOString(),
     }));
 
@@ -108,9 +110,51 @@ export async function GET(): Promise<NextResponse> {
       }
     }
 
+    const referralRequests = await prisma.referralRequest.findMany({
+      where: { status: "pending" },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: { id: true, name: true, phone: true, createdAt: true },
+    });
+
+    // رضایت بالای تازه — لحظه درست پیشنهاد معرفی، بدون درخواست هم‌زمان امتیاز و معرفی
+    const highRatingsRaw = await prisma.ratingRequest.findMany({
+      where: {
+        rating: { gte: 4 },
+        submittedAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+      },
+      orderBy: { submittedAt: "desc" },
+      take: 10,
+      select: {
+        id: true,
+        rating: true,
+        submittedAt: true,
+        referrer: { select: { id: true, code: true, displayName: true, phone: true } },
+      },
+    });
+    const seenReferrer = new Set<string>();
+    const highRatings = highRatingsRaw
+      .filter((r) => {
+        if (seenReferrer.has(r.referrer.id)) return false;
+        seenReferrer.add(r.referrer.id);
+        return true;
+      })
+      .map((r) => ({
+        id: r.id,
+        rating: r.rating,
+        submittedAt: r.submittedAt?.toISOString() ?? null,
+        referrer: r.referrer,
+      }));
+
     return NextResponse.json(
       {
+        agentName: siteContent?.name ?? "",
         referrers,
+        referralRequests: referralRequests.map((r) => ({
+          ...r,
+          createdAt: r.createdAt.toISOString(),
+        })),
+        highRatings,
         leads,
         referralBaseUrl: buildReferralBaseUrl(),
         rating,

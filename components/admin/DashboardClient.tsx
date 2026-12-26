@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FileCheck2, Pencil, Trash2, X, ArrowRight } from "lucide-react";
 
-import { Star, Bell } from "lucide-react";
+import { Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { CopyLinkButton, ShareLinkButton } from "@/components/shared/ShareButtons";
+import { ReadyMessage } from "@/components/shared/ReadyMessage";
 import { formatCurrencyIRT, formatNumberFa, normalizeNumericInput, toEnglishDigits, toPersianDigits } from "@/lib/format";
 import {
   LEAD_STATUS_META,
@@ -32,15 +32,44 @@ import {
 import { SiteContentForm } from "@/components/admin/SiteContentForm";
 import { MessagingSettingsForm } from "@/components/admin/MessagingSettingsForm";
 import { cn } from "@/lib/utils";
-import { buildReferrerReportText, isInactiveReferrer } from "@/lib/referral-report";
+import { isInactiveReferrer } from "@/lib/referral-report";
+import {
+  buildGentleFollowUpMessage,
+  buildMessageToReferrer,
+  buildRatingRequestMessage,
+  buildThankReferrerMessage,
+} from "@/lib/referral-messages";
 
 interface LeaderboardEntry {
   id: string;
   code: string;
   displayName: string;
+  phone: string | null;
   clicks: number;
   leads: number;
   createdAt: string;
+}
+
+interface ReferralRequestEntry {
+  id: string;
+  name: string;
+  phone: string;
+  createdAt: string;
+}
+
+interface HighRatingEntry {
+  id: string;
+  rating: number | null;
+  submittedAt: string | null;
+  referrer: { id: string; code: string; displayName: string; phone: string | null };
+}
+
+interface ReadyMessageState {
+  title: string;
+  message: string;
+  shareUrl?: string;
+  phone?: string | null;
+  previewUrl?: string;
 }
 
 interface ReferralShare {
@@ -78,7 +107,10 @@ type FetchState =
   | { status: "error"; message: string }
   | {
       status: "success";
+      agentName: string;
       referrers: LeaderboardEntry[];
+      referralRequests: ReferralRequestEntry[];
+      highRatings: HighRatingEntry[];
       leads: LeadEntry[];
       referralBaseUrl: string;
       rating?: RatingSummary;
@@ -144,15 +176,12 @@ export function DashboardClient() {
   const [visibleCount, setVisibleCount] = React.useState(PAGE_SIZE);
 
   const [newReferrerName, setNewReferrerName] = React.useState("");
+  const [newReferrerPhone, setNewReferrerPhone] = React.useState("");
   const [newReferrerBusy, setNewReferrerBusy] = React.useState(false);
   const [newReferrerError, setNewReferrerError] = React.useState<string | null>(null);
-  const [justCreated, setJustCreated] = React.useState<{ code: string; url: string } | null>(null);
   const [deletingReferrer, setDeletingReferrer] = React.useState<LeaderboardEntry | null>(null);
-  const [ratingLinkFor, setRatingLinkFor] = React.useState<{
-    name: string;
-    rateUrl: string;
-    refUrl: string;
-  } | null>(null);
+  const [readyMessages, setReadyMessages] = React.useState<ReadyMessageState[]>([]);
+  const [dismissedHighRatings, setDismissedHighRatings] = React.useState<string[]>([]);
 
   React.useEffect(() => {
     const urlTab = (searchParams?.get("tab") as Tab) || "overview";
@@ -169,7 +198,10 @@ export function DashboardClient() {
         return;
       }
       const data = (await res.json()) as {
+        agentName?: string;
         referrers?: LeaderboardEntry[];
+        referralRequests?: ReferralRequestEntry[];
+        highRatings?: HighRatingEntry[];
         leads?: LeadEntry[];
         referralBaseUrl?: string;
         rating?: RatingSummary;
@@ -184,7 +216,10 @@ export function DashboardClient() {
       }
       setState({
         status: "success",
+        agentName: typeof data.agentName === "string" ? data.agentName : "",
         referrers: Array.isArray(data.referrers) ? data.referrers : [],
+        referralRequests: Array.isArray(data.referralRequests) ? data.referralRequests : [],
+        highRatings: Array.isArray(data.highRatings) ? data.highRatings : [],
         leads: Array.isArray(data.leads) ? data.leads : [],
         referralBaseUrl: typeof data.referralBaseUrl === "string" ? data.referralBaseUrl : "/r",
         rating: data.rating,
@@ -215,6 +250,62 @@ export function DashboardClient() {
     }
   }
 
+  function referralUrlOf(code: string): string {
+    const base = state.status === "success" ? state.referralBaseUrl : "/r";
+    return `${base}/${code}`;
+  }
+
+  function showReferralMessage(
+    referrer: { displayName: string; code: string; phone: string | null },
+    title?: string,
+  ) {
+    const url = referralUrlOf(referrer.code);
+    setReadyMessages([
+      {
+        title:
+          title ??
+          `پیام آماده برای «${referrer.displayName}» — همین را برایش بفرستید؛ او فقط متن آماده را فوروارد می‌کند:`,
+        message: buildMessageToReferrer({
+          referrerName: referrer.displayName,
+          agentName: state.status === "success" ? state.agentName : "",
+          referralUrl: url,
+        }),
+        shareUrl: url,
+        phone: referrer.phone,
+        previewUrl: `/ref/${referrer.code}`,
+      },
+    ]);
+  }
+
+  function showConversionPrompts(data: {
+    createdReferrer?: { code: string; displayName: string; phone: string | null } | null;
+    thankReferrer?: { code: string; displayName: string; phone: string | null } | null;
+  }) {
+    const prompts: ReadyMessageState[] = [];
+    if (data.thankReferrer) {
+      prompts.push({
+        title: `بیمه‌نامه صادر شد — پیام تشکر آماده برای معرف «${data.thankReferrer.displayName}»:`,
+        message: buildThankReferrerMessage({ referrerName: data.thankReferrer.displayName }),
+        phone: data.thankReferrer.phone,
+      });
+    }
+    if (data.createdReferrer) {
+      const url = referralUrlOf(data.createdReferrer.code);
+      prompts.push({
+        title: `بیمه‌نامه «${data.createdReferrer.displayName}» صادر شد — حالا لینک معرفی خودش آماده است:`,
+        message: buildMessageToReferrer({
+          referrerName: data.createdReferrer.displayName,
+          agentName: state.status === "success" ? state.agentName : "",
+          referralUrl: url,
+        }),
+        shareUrl: url,
+        phone: data.createdReferrer.phone,
+        previewUrl: `/ref/${data.createdReferrer.code}`,
+      });
+    }
+    if (prompts.length > 0) setReadyMessages(prompts);
+  }
+
   async function onCreateRatingRequest(r: LeaderboardEntry) {
     setActionBusy(true);
     setActionError(null);
@@ -229,11 +320,15 @@ export function DashboardClient() {
         throw new Error(typeof data.error === "string" ? data.error : "خطا در ساخت لینک امتیاز");
       }
       const base = state.status === "success" ? state.referralBaseUrl.replace(/\/r$/, "") : "";
-      setRatingLinkFor({
-        name: r.displayName,
-        rateUrl: `${base}/rate/${data.token}`,
-        refUrl: `${state.status === "success" ? state.referralBaseUrl : "/r"}/${r.code}`,
-      });
+      const ratingUrl = `${base}/rate/${data.token}`;
+      setReadyMessages([
+        {
+          title: `درخواست امتیاز از «${r.displayName}» — فقط امتیاز، بدون درخواست معرفی هم‌زمان:`,
+          message: buildRatingRequestMessage({ referrerName: r.displayName, ratingUrl }),
+          shareUrl: ratingUrl,
+          phone: r.phone,
+        },
+      ]);
       await fetchData();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "خطا در ساخت لینک امتیاز");
@@ -246,7 +341,7 @@ export function DashboardClient() {
     e.preventDefault();
     const name = newReferrerName.trim();
     if (!name) {
-      setNewReferrerError("نام معرف را وارد کنید");
+      setNewReferrerError("نام بیمه‌شده را وارد کنید");
       return;
     }
     setNewReferrerBusy(true);
@@ -255,23 +350,62 @@ export function DashboardClient() {
       const res = await fetch("/api/admin/referrers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: name }),
+        body: JSON.stringify({
+          displayName: name,
+          phone: newReferrerPhone.trim() || null,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
-        referrer?: { code: string };
+        referrer?: { code: string; displayName: string; phone: string | null };
+        alreadyExisted?: boolean;
         error?: string;
       };
       if (!res.ok || !data.referrer) {
-        throw new Error(typeof data.error === "string" ? data.error : "خطا در ساخت معرف");
+        throw new Error(typeof data.error === "string" ? data.error : "خطا در ساخت لینک معرفی");
       }
-      const base = state.status === "success" ? state.referralBaseUrl : "/r";
-      setJustCreated({ code: data.referrer.code, url: `${base}/${data.referrer.code}` });
       setNewReferrerName("");
+      setNewReferrerPhone("");
       await fetchData();
+      showReferralMessage(
+        data.referrer,
+        data.alreadyExisted
+          ? `«${data.referrer.displayName}» قبلاً لینک معرفی داشت؛ همان لینک قبلی است:`
+          : undefined,
+      );
     } catch (err) {
-      setNewReferrerError(err instanceof Error ? err.message : "خطا در ساخت معرف");
+      setNewReferrerError(err instanceof Error ? err.message : "خطا در ساخت لینک معرفی");
     } finally {
       setNewReferrerBusy(false);
+    }
+  }
+
+  async function onReviewReferralRequest(req: ReferralRequestEntry, action: "approve" | "reject") {
+    setActionBusy(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/admin/referral-requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: req.id, action }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        referrer?: { code: string; displayName: string; phone: string | null } | null;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(typeof data.error === "string" ? data.error : "خطا در بررسی درخواست");
+      }
+      await fetchData();
+      if (action === "approve" && data.referrer) {
+        showReferralMessage(
+          data.referrer,
+          `درخواست «${data.referrer.displayName}» تأیید شد — پیام آماده را برایش بفرستید:`,
+        );
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "خطا در بررسی درخواست");
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -285,12 +419,12 @@ export function DashboardClient() {
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
-        throw new Error(typeof data.error === "string" ? data.error : "خطا در حذف معرف");
+        throw new Error(typeof data.error === "string" ? data.error : "خطا در حذف لینک معرفی");
       }
       setDeletingReferrer(null);
       await fetchData();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "خطا در حذف معرف");
+      setActionError(err instanceof Error ? err.message : "خطا در حذف لینک معرفی");
     } finally {
       setActionBusy(false);
     }
@@ -306,12 +440,17 @@ export function DashboardClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        createdReferrer?: { code: string; displayName: string; phone: string | null } | null;
+        thankReferrer?: { code: string; displayName: string; phone: string | null } | null;
+      };
       if (!res.ok) {
         throw new Error(typeof data.error === "string" ? data.error : "خطا در ذخیره تغییرات");
       }
       setEditing(null);
       await fetchData();
+      showConversionPrompts(data);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "خطا در ذخیره تغییرات");
     } finally {
@@ -348,11 +487,16 @@ export function DashboardClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: nextStatus }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        createdReferrer?: { code: string; displayName: string; phone: string | null } | null;
+        thankReferrer?: { code: string; displayName: string; phone: string | null } | null;
+      };
       if (!res.ok) {
         throw new Error(typeof data.error === "string" ? data.error : "خطا در تغییر وضعیت");
       }
       await fetchData();
+      showConversionPrompts(data);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "خطا در تغییر وضعیت");
     } finally {
@@ -461,12 +605,6 @@ export function DashboardClient() {
 
   const { referrers } = state;
 
-  const conversionRateOf = (id: string, leads: number): string => {
-    const converted = state.status === "success" ? (state.convertedMap?.[id] ?? 0) : 0;
-    if (leads === 0) return "—";
-    return `${toPersianDigits(Math.round((converted / leads) * 100))}٪`;
-  };
-
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
       <div className="flex items-center justify-between gap-2">
@@ -538,34 +676,66 @@ export function DashboardClient() {
         <>
           <Card>
             <CardHeader className="gap-3">
-              <CardTitle className="text-sm">معرف‌ها</CardTitle>
-              {justCreated === null ? (
-                <form onSubmit={onCreateReferrer} className="flex gap-2" aria-label="ساخت معرف جدید">
-                  <Input
-                    value={newReferrerName}
-                    onChange={(e) => setNewReferrerName(e.target.value)}
-                    placeholder="نام معرف (مثلاً نام بیمه‌شده)"
-                    aria-label="نام معرف"
-                    className="h-9"
-                    maxLength={80}
-                    disabled={newReferrerBusy}
-                  />
-                  <Button type="submit" size="sm" disabled={newReferrerBusy || !newReferrerName.trim()} className="h-9 shrink-0">
-                    {newReferrerBusy ? "..." : "ساخت لینک"}
-                  </Button>
-                </form>
+              <CardTitle className="text-sm">معرفی به دوستان</CardTitle>
+              <p className="text-xs leading-6 text-muted-foreground">
+                ۱) لینک معرفی بیمه‌شده را بسازید. ۲) پیام آماده را برایش بفرستید. ۳) او فقط
+                همان متن را برای دوستش فوروارد می‌کند. لینک منقضی نمی‌شود؛ اگر دوست تا ۳۰ روز
+                بعد از باز کردن لینک درخواست مشاوره بدهد، با نام همین معرف ثبت می‌شود.
+              </p>
+              <form
+                onSubmit={onCreateReferrer}
+                className="flex flex-col gap-2 sm:flex-row"
+                aria-label="ساخت لینک معرفی بیمه‌شده"
+              >
+                <Input
+                  value={newReferrerName}
+                  onChange={(e) => setNewReferrerName(e.target.value)}
+                  placeholder="نام بیمه‌شده"
+                  aria-label="نام بیمه‌شده"
+                  className="h-9"
+                  maxLength={80}
+                  disabled={newReferrerBusy}
+                />
+                <Input
+                  value={newReferrerPhone}
+                  onChange={(e) => setNewReferrerPhone(e.target.value)}
+                  placeholder="شماره موبایل او (برای ارسال واتساپ)"
+                  aria-label="شماره موبایل بیمه‌شده"
+                  inputMode="tel"
+                  className="h-9"
+                  maxLength={30}
+                  disabled={newReferrerBusy}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={newReferrerBusy || !newReferrerName.trim()}
+                  className="h-9 shrink-0"
+                >
+                  {newReferrerBusy ? "در حال ساخت..." : "ساخت لینک معرفی"}
+                </Button>
+              </form>
+              {newReferrerError ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {newReferrerError}
+                </p>
               ) : null}
-              {newReferrerError ? <p className="text-xs text-destructive" role="alert">{newReferrerError}</p> : null}
-              {state.status === "success" && state.referralShare && state.referralShare.total > 0 ? (
+              {actionError ? (
+                <p className="text-xs text-destructive" role="alert">
+                  {actionError}
+                </p>
+              ) : null}
+              {state.referralShare && state.referralShare.total > 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  سهم ارجاع از کل سرنخ‌ها:{" "}
+                  سهم معرفی از کل درخواست‌های مشاوره:{" "}
                   <span className="font-medium text-foreground">
                     {toPersianDigits(state.referralShare.percent)}٪
                   </span>{" "}
-                  ({formatNumberFa(state.referralShare.referred)} از {formatNumberFa(state.referralShare.total)})
+                  ({formatNumberFa(state.referralShare.referred)} از{" "}
+                  {formatNumberFa(state.referralShare.total)})
                 </p>
               ) : null}
-              {state.status === "success" && state.rating ? (
+              {state.rating ? (
                 <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Star
                     className={state.rating.isReal ? "size-3.5 fill-warning text-warning" : "size-3.5"}
@@ -577,58 +747,103 @@ export function DashboardClient() {
                     : " (دستی — با ۳ امتیاز واقعی جایگزین می‌شود)"}
                 </p>
               ) : null}
-              {ratingLinkFor ? (
-                <div className="rounded-lg border bg-success/5 p-3">
-                  <p className="text-xs font-medium">پیام برای «{ratingLinkFor.name}» — کپی یا اشتراک بفرستید:</p>
-                  <p className="mt-2 rounded-md border bg-background px-2 py-1.5 text-xs leading-6">
-                    {ratingLinkFor.rateUrl.includes("/rate/")
-                      ? `سلام ${ratingLinkFor.name}! از اعتماد و همراهی‌تان سپاسگزارم. لطفاً اگر رضایت داشتید، تجربه‌تان را در این لینک کوتاه ثبت کنید: ${ratingLinkFor.rateUrl} — و اگر مایل بودید، این لینک معرفی را بین عزیزانتان به اشتراک بگذارید: ${ratingLinkFor.refUrl}`
-                      : ratingLinkFor.rateUrl}
+
+              {state.referralRequests.length > 0 ? (
+                <div className="flex flex-col gap-2 rounded-lg border p-3">
+                  <p className="text-xs font-medium">
+                    درخواست لینک معرفی از بیمه‌شده‌ها ({formatNumberFa(state.referralRequests.length)})
                   </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <CopyLinkButton url={ratingLinkFor.rateUrl.includes("/rate/") ? `سلام ${ratingLinkFor.name}! از اعتماد و همراهی‌تان سپاسگزارم. لطفاً اگر رضایت داشتید، تجربه‌تان را در این لینک کوتاه ثبت کنید: ${ratingLinkFor.rateUrl} — و اگر مایل بودید، این لینک معرفی را بین عزیزانتان به اشتراک بگذارید: ${ratingLinkFor.refUrl}` : ratingLinkFor.rateUrl} label="کپی پیام" />
-                    <ShareLinkButton
-                      url={ratingLinkFor.rateUrl.includes("/rate/") ? ratingLinkFor.rateUrl : ratingLinkFor.refUrl}
-                      title="مشاوره بیمه عمر"
-                      text={ratingLinkFor.rateUrl}
-                    />
-                    <Button variant="outline" size="sm" className="h-8" onClick={() => setRatingLinkFor(null)}>
-                      بستن
-                    </Button>
-                  </div>
+                  {state.referralRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2"
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium">{req.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          <span dir="ltr" className="tnum">
+                            {toPersianDigits(req.phone)}
+                          </span>{" "}
+                          · {formatDateFa(req.createdAt)}
+                        </span>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          className="h-8"
+                          disabled={actionBusy}
+                          onClick={() => void onReviewReferralRequest(req, "approve")}
+                        >
+                          تأیید و ساخت لینک
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8"
+                          disabled={actionBusy}
+                          onClick={() => void onReviewReferralRequest(req, "reject")}
+                        >
+                          رد
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               ) : null}
+
+              {state.highRatings.filter((r) => !dismissedHighRatings.includes(r.id)).length > 0 ? (
+                <div className="flex flex-col gap-2 rounded-lg border bg-success/5 p-3">
+                  <p className="text-xs font-medium">رضایت بالا — لحظه مناسب پیشنهاد معرفی</p>
+                  {state.highRatings
+                    .filter((r) => !dismissedHighRatings.includes(r.id))
+                    .map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-2"
+                      >
+                        <span className="text-sm">
+                          {r.referrer.displayName} امتیاز {toPersianDigits(r.rating ?? 0)} داده است
+                        </span>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            className="h-8"
+                            onClick={() => showReferralMessage(r.referrer)}
+                          >
+                            ارسال پیام معرفی
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8"
+                            onClick={() =>
+                              setDismissedHighRatings((prev) => [...prev, r.id])
+                            }
+                          >
+                            بستن
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              ) : null}
+
+              {readyMessages.map((msg, i) => (
+                <ReadyMessage
+                  key={`${msg.title}-${i}`}
+                  {...msg}
+                  onClose={() =>
+                    setReadyMessages((prev) => prev.filter((_, j) => j !== i))
+                  }
+                />
+              ))}
             </CardHeader>
             <CardContent className="p-0">
-              {justCreated ? (
-                <div className="border-b bg-success/5 px-4 py-4">
-                  <p className="text-sm font-medium">
-                    لینک اختصاصی «{referrers.find((r) => r.code === justCreated.code)?.displayName ?? "معرف"}» ساخته شد:
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <code dir="ltr" className="rounded-md border bg-background px-2 py-1 text-xs font-mono">
-                      {justCreated.url}
-                    </code>
-                    <CopyLinkButton url={justCreated.url} />
-                    <ShareLinkButton
-                      url={justCreated.url}
-                      title="مشاوره بیمه عمر"
-                      text="مشاوره بیمه عمر از طریق لینک زیر:"
-                    />
-                  </div>
-                  <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                    این لینک را برای معرف بفرستید — هر کسی از آن وارد شود، سرنخش با همین معرف ثبت می‌شود (۳۰ روزه).
-                  </p>
-                  <Button variant="outline" size="sm" className="mt-3 h-8" onClick={() => setJustCreated(null)}>
-                    بستن
-                  </Button>
-                </div>
-              ) : null}
               {referrers.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
-                    title="هنوز معرف ثبت نشده"
-                    description="نام معرف را بالا وارد کنید و «ساخت لینک» بزنید تا لینک اختصاصی ارجاع ساخته شود."
+                    title="هنوز لینک معرفی ساخته نشده"
+                    description="نام و شماره بیمه‌شده راضی را بالا وارد کنید تا لینک معرفی و پیام آماده‌اش ساخته شود."
                   />
                 </div>
               ) : (
@@ -636,80 +851,81 @@ export function DashboardClient() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>نام</TableHead>
-                        <TableHead>کد</TableHead>
-                        <TableHead>کلیک</TableHead>
-                        <TableHead>سرنخ</TableHead>
-                        <TableHead>بیمه‌نامه</TableHead>
-                        <TableHead>نرخ تبدیل</TableHead>
+                        <TableHead>بیمه‌شده معرف</TableHead>
+                        <TableHead>نتیجه معرفی‌های او</TableHead>
                         <TableHead>عملیات</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {sortedReferrers.map((r) => (
                         <TableRow key={r.id}>
-                          <TableCell className="font-medium">{r.displayName}</TableCell>
-                          <TableCell dir="ltr" className="text-start font-mono text-xs">
-                            {r.code}
+                          <TableCell className="font-medium">
+                            {r.displayName}
+                            {r.phone ? (
+                              <span dir="ltr" className="block text-xs font-normal text-muted-foreground tnum">
+                                {toPersianDigits(r.phone)}
+                              </span>
+                            ) : null}
                           </TableCell>
-                          <TableCell className="tnum">{formatNumberFa(r.clicks)}</TableCell>
-                          <TableCell className="tnum">{formatNumberFa(r.leads)}</TableCell>
-                          <TableCell className="tnum font-medium text-success">
-                            {formatNumberFa(state.convertedMap?.[r.id] ?? 0)}
+                          <TableCell className="whitespace-nowrap text-sm">
+                            {formatNumberFa(r.leads)} درخواست مشاوره،{" "}
+                            <span className="font-medium text-success">
+                              {formatNumberFa(state.convertedMap?.[r.id] ?? 0)} بیمه‌نامه
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              لینک {formatNumberFa(r.clicks)} بار باز شده
+                            </span>
                           </TableCell>
-                          <TableCell className="tnum">{conversionRateOf(r.id, r.leads)}</TableCell>
-                          <TableCell className="whitespace-nowrap">
-                            <div className="flex items-center gap-1">
-                              <CopyLinkButton
-                                url={`${state.status === "success" ? state.referralBaseUrl : "/r"}/${r.code}`}
-                              />
-                              <ShareLinkButton
-                                url={`${state.status === "success" ? state.referralBaseUrl : "/r"}/${r.code}`}
-                                title="مشاوره بیمه عمر"
-                                text="مشاوره بیمه عمر از طریق لینک زیر:"
-                              />
+                          <TableCell>
+                            <div className="flex flex-wrap items-center gap-1">
                               <Button
-                                variant="ghost"
                                 size="sm"
-                                className="px-2 text-warning"
-                                aria-label={`درخواست امتیاز از ${r.displayName}`}
-                                title="درخواست امتیاز (لینک تک‌مصرف)"
+                                className="h-8"
+                                onClick={() => showReferralMessage(r)}
+                              >
+                                ارسال پیام آماده
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8"
                                 disabled={actionBusy}
                                 onClick={() => void onCreateRatingRequest(r)}
                               >
-                                <Star className="size-4" aria-hidden />
+                                درخواست امتیاز
                               </Button>
                               <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                className="px-2"
-                                aria-label={`گزارش به ${r.displayName}`}
-                                title="ارسال گزارش معرف"
+                                className="h-8"
                                 onClick={() => {
-                                  const report = buildReferrerReportText({
-                                    displayName: r.displayName,
-                                    clicks: r.clicks,
-                                    leads: r.leads,
-                                    converted: state.status === "success" ? (state.convertedMap?.[r.id] ?? 0) : 0,
-                                  });
-                                  setRatingLinkFor({
-                                    name: r.displayName,
-                                    rateUrl: report,
-                                    refUrl: `${state.status === "success" ? state.referralBaseUrl : "/r"}/${r.code}`,
-                                  });
+                                  const url = referralUrlOf(r.code);
+                                  setReadyMessages([
+                                    {
+                                      title: `پیام ملایم برای «${r.displayName}» — بدون آمار و بدون فشار:`,
+                                      message: buildGentleFollowUpMessage({
+                                        referrerName: r.displayName,
+                                        agentName: state.agentName,
+                                        referralUrl: url,
+                                      }),
+                                      shareUrl: url,
+                                      phone: r.phone,
+                                      previewUrl: `/ref/${r.code}`,
+                                    },
+                                  ]);
                                 }}
                               >
-                                <Bell className="size-4" aria-hidden />
+                                پیام ملایم
                               </Button>
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="px-2 text-destructive"
-                                aria-label={`حذف معرف ${r.displayName}`}
-                                title="حذف معرف"
+                                className="h-8 px-2 text-destructive"
+                                aria-label={`حذف لینک معرفی ${r.displayName}`}
                                 onClick={() => setDeletingReferrer(r)}
                               >
                                 <Trash2 className="size-4" aria-hidden />
+                                حذف
                               </Button>
                             </div>
                           </TableCell>
@@ -815,12 +1031,7 @@ export function DashboardClient() {
                               </TableCell>
                               <TableCell className="whitespace-nowrap">
                                 {l.referrerDisplayName ? (
-                                  <span>
-                                    {l.referrerDisplayName}{" "}
-                                    <span dir="ltr" className="font-mono text-xs text-muted-foreground">
-                                      ({l.referrerCode})
-                                    </span>
-                                  </span>
+                                  <span>معرفی {l.referrerDisplayName}</span>
                                 ) : (
                                   <span className="text-muted-foreground">—</span>
                                 )}
@@ -923,9 +1134,9 @@ export function DashboardClient() {
             return (
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">یادآوری — معرف‌های بدون سرنخ اخیر</CardTitle>
+                  <CardTitle className="text-sm">فرصت گفت‌وگوی دوباره با معرف‌ها</CardTitle>
                   <p className="text-xs leading-5 text-muted-foreground">
-                    این معرف‌ها در ۳۰ روز اخیر سرنخ جدیدی نیاورده‌اند — یک پیام خوب فرصت دوباره‌سازی است.
+                    مدتی است از این معرف‌ها درخواست تازه‌ای نیامده؛ یک پیام ملایم و بدون آمار می‌تواند گفت‌وگو را دوباره باز کند.
                   </p>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2 p-4 pt-0">
@@ -938,8 +1149,8 @@ export function DashboardClient() {
                         <span className="text-sm font-medium">{r.displayName}</span>
                         <span className="text-xs text-muted-foreground">
                           {lastMap[r.id]
-                            ? `آخرین سرنخ: ${formatDateFa(lastMap[r.id])}`
-                            : `بدون سرنخ از ${formatDateFa(r.createdAt)} (ساخت)`}
+                            ? `آخرین درخواست معرفی: ${formatDateFa(lastMap[r.id])}`
+                            : `از ${formatDateFa(r.createdAt)} هنوز درخواستی نیامده`}
                           {convMap[r.id] ? ` — ${formatNumberFa(convMap[r.id])} بیمه‌نامه صادرشده` : ""}
                         </span>
                       </div>
@@ -948,20 +1159,23 @@ export function DashboardClient() {
                         size="sm"
                         className="h-8"
                         onClick={() => {
-                          const report = buildReferrerReportText({
-                            displayName: r.displayName,
-                            clicks: r.clicks,
-                            leads: r.leads,
-                            converted: convMap[r.id] ?? 0,
-                          });
-                          setRatingLinkFor({
-                            name: r.displayName,
-                            rateUrl: report,
-                            refUrl: `${state.referralBaseUrl}/${r.code}`,
-                          });
+                          const url = referralUrlOf(r.code);
+                          setReadyMessages([
+                            {
+                              title: `پیام ملایم برای «${r.displayName}» — بدون آمار و بدون فشار:`,
+                              message: buildGentleFollowUpMessage({
+                                referrerName: r.displayName,
+                                agentName: state.agentName,
+                                referralUrl: url,
+                              }),
+                              shareUrl: url,
+                              phone: r.phone,
+                              previewUrl: `/ref/${r.code}`,
+                            },
+                          ]);
                         }}
                       >
-                        پیام پیگیری
+                        پیام ملایم
                       </Button>
                     </div>
                   ))}
@@ -1029,7 +1243,7 @@ export function DashboardClient() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="تایید حذف معرف"
+          aria-label="تایید حذف لینک معرفی"
           onClick={(e) => {
             if (e.target === e.currentTarget && !actionBusy) setDeletingReferrer(null);
           }}
@@ -1037,7 +1251,7 @@ export function DashboardClient() {
           <Card className="w-full max-w-sm">
             <CardContent className="flex flex-col gap-4 p-6">
               <p className="text-sm leading-7">
-                معرف «{deletingReferrer.displayName}» حذف شود؟ لینک او غیرفعال می‌شود؛ سرنخ‌های قبلی‌اش می‌مانند ولی
+                لینک معرفی «{deletingReferrer.displayName}» حذف شود؟ لینک او غیرفعال می‌شود؛ درخواست‌های قبلی‌اش می‌مانند ولی
                 دیگر به او نسبت داده نمی‌شوند.
               </p>
               {actionError ? <p className="text-xs text-destructive">{actionError}</p> : null}

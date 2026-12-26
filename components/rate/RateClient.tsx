@@ -1,41 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, Share2, Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { ReadyMessage } from "@/components/shared/ReadyMessage";
+import { buildForwardMessage } from "@/lib/referral-messages";
 
 type Phase =
   | { kind: "form"; hover: number }
   | { kind: "submitting" }
   | { kind: "done" }
   | { kind: "invalid"; reason: string };
-
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fall through
-  }
-  try {
-    const textarea = document.createElement("textarea");
-    textarea.value = text;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
-  }
-}
 
 const RATING_LABELS: Record<number, string> = {
   1: "خیلی ضعیف",
@@ -49,16 +27,17 @@ export function RateClient({
   token,
   referrerName,
   referralUrl,
+  agentName,
 }: {
   token: string;
   referrerName: string | null;
   referralUrl: string;
+  agentName: string;
 }) {
   const [phase, setPhase] = React.useState<Phase>({ kind: "form", hover: 0 });
   const [rating, setRating] = React.useState(0);
   const [comment, setComment] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
-  const [copied, setCopied] = React.useState(false);
 
   async function onSubmit() {
     if (rating < 1) {
@@ -99,57 +78,39 @@ export function RateClient({
   }
 
   if (phase.kind === "done") {
+    const happy = rating >= 4;
     return (
-      <Card className="w-full max-w-sm">
+      <Card className="w-full max-w-md">
         <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-success/10 text-success">
             <Check className="size-6" aria-hidden />
           </span>
-          <p className="text-sm leading-7">امتیاز شما ثبت شد — سپاس از وقت‌تان.</p>
-          <div className="w-full rounded-lg border bg-card p-4">
-            <p className="text-xs text-muted-foreground">لینک معرفی اختصاصی شما</p>
-            <code dir="ltr" className="mt-2 block break-all text-xs font-mono">
-              {referralUrl}
-            </code>
-            <div className="mt-3 flex items-center justify-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  if (await copyToClipboard(referralUrl)) {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 2000);
-                  }
-                }}
-              >
-                {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-                کپی لینک
-              </Button>
-              {typeof navigator !== "undefined" && typeof navigator.share === "function" ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={async () => {
-                    try {
-                      await navigator.share({
-                        title: "مشاوره بیمه عمر",
-                        text: "مشاوره بیمه عمر از طریق لینک زیر:",
-                        url: referralUrl,
-                      });
-                    } catch {
-                      // انصراف کاربر
-                    }
-                  }}
-                >
-                  <Share2 className="size-4" aria-hidden />
-                  اشتراک‌گذاری
-                </Button>
-              ) : null}
-            </div>
-          </div>
-          <p className="text-xs leading-6 text-muted-foreground">
-            اگر کسی از این لینک مشاوره بگیرد، با نام شما به {referrerName ? "عنوان معرف" : "ثبت"} می‌رسد.
-          </p>
+          {happy ? (
+            <>
+              <p className="text-sm leading-7">
+                امتیاز شما ثبت شد — سپاس از وقت و اعتمادتان.
+              </p>
+              <div className="w-full text-start">
+                <ReadyMessage
+                  title="اگر کسی از نزدیکانتان به بیمه عمر فکر می‌کند، این متن آماده را برایش بفرستید:"
+                  message={buildForwardMessage({ agentName, referralUrl })}
+                  shareUrl={referralUrl}
+                />
+              </div>
+              <p className="text-xs leading-6 text-muted-foreground">
+                لازم نیست چیزی را توضیح دهید؛ دوستتان خودش تصمیم می‌گیرد. اطلاعات و نتیجه
+                مشاوره او هم به شما گفته نمی‌شود.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-7">امتیاز شما ثبت شد — سپاس از صداقت‌تان.</p>
+              <p className="text-xs leading-6 text-muted-foreground">
+                نظر شما برای بهتر شدن خدمت‌رسانی بررسی می‌شود و نماینده برای پیگیری با شما
+                در تماس خواهد بود.
+              </p>
+            </>
+          )}
         </CardContent>
       </Card>
     );

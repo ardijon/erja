@@ -15,7 +15,9 @@ vi.mock("@/lib/db", () => ({
     },
     referrer: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       create: vi.fn(),
+      update: vi.fn(),
     },
   },
 }));
@@ -45,7 +47,9 @@ const mockedPrisma = prisma as unknown as {
   };
   referrer: {
     findUnique: ReturnType<typeof vi.fn>;
+    findFirst: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
   };
 };
 
@@ -165,6 +169,16 @@ describe("PATCH /api/admin/leads/[id] — منطق وضعیت", () => {
     mockedPrisma.lead.update.mockImplementation(
       async ({ data }: { data: Record<string, unknown> }) => ({ id: "lead-1", ...data }),
     );
+    mockedPrisma.referrer.findUnique.mockImplementation(
+      async ({ where }: { where: Record<string, unknown> }) =>
+        where.id === "r-existing"
+          ? { id: "r-existing", code: "XYZ789", displayName: "معرف اصلی", phone: "09120000000" }
+          : null,
+    );
+    mockedPrisma.referrer.findFirst.mockResolvedValue(null);
+    mockedPrisma.referrer.create.mockResolvedValue({
+      id: "r-profile", code: "ABC234", displayName: "a", phone: "0912", sourceLeadId: "lead-1",
+    } as never);
 
     const res = await PATCH(
       makeRequest({ status: "converted", policyNumber: "۱۲۳۴۵۶" }),
@@ -175,11 +189,15 @@ describe("PATCH /api/admin/leads/[id] — منطق وضعیت", () => {
     expect(updateArg.data.status).toBe("converted");
     expect(updateArg.data.policyNumber).toBe("۱۲۳۴۵۶");
     expect(updateArg.data.policyAt).toBeInstanceOf(Date);
-    // سرنخ از قبل معرف دارد → معرف جدیدی ساخته نمی‌شود
-    expect(mockedPrisma.referrer.create).not.toHaveBeenCalled();
+    // انتساب سرنخ به معرف اصلی عوض نمی‌شود و تشکر از او آماده است
+    expect(updateArg.data.referrerId).toBeUndefined();
+    const data = (await res.clone().json()) as {
+      thankReferrer: { displayName: string } | null;
+    };
+    expect(data.thankReferrer?.displayName).toBe("معرف اصلی");
   });
 
-  it("تبدیل سرنخ بدون معرف → خودکار معرف با نام مشتری ساخته می‌شود", async () => {
+  it("صدور بیمه‌نامه → پروفایل معرف مشتری ساخته می‌شود، بدون خودمعرفی سرنخ", async () => {
     mockedPrisma.lead.findUnique.mockResolvedValue({
       id: "lead-1",
       name: "قاسم رضایی",
@@ -199,10 +217,13 @@ describe("PATCH /api/admin/leads/[id] — منطق وضعیت", () => {
       async ({ data }: { data: Record<string, unknown> }) => ({ id: "lead-1", ...data }),
     );
     mockedPrisma.referrer.findUnique.mockResolvedValue(null);
+    mockedPrisma.referrer.findFirst.mockResolvedValue(null);
     mockedPrisma.referrer.create.mockResolvedValue({
       id: "r-new",
       code: "ABC234",
       displayName: "قاسم رضایی",
+      phone: "0912",
+      sourceLeadId: "lead-1",
       createdAt: new Date(),
     } as never);
 
@@ -210,10 +231,20 @@ describe("PATCH /api/admin/leads/[id] — منطق وضعیت", () => {
       params: Promise.resolve({ id: "lead-1" }),
     });
     expect(res.status).toBe(200);
-    const data = (await res.json()) as { createdReferrer: { code: string } | null };
-    expect(data.createdReferrer).toEqual({ code: "ABC234", displayName: "قاسم رضایی" });
+    const data = (await res.json()) as {
+      createdReferrer: { code: string; displayName: string; phone: string | null } | null;
+    };
+    expect(data.createdReferrer).toEqual({
+      code: "ABC234",
+      displayName: "قاسم رضایی",
+      phone: "0912",
+    });
     const updateArg = mockedPrisma.lead.update.mock.calls[0][0] as { data: Record<string, unknown> };
-    expect(updateArg.data.referrerId).toBe("r-new");
+    // سرنخ معرف خودش نمی‌شود؛ آمار معرفی و سهم ارجاع خراب نمی‌شود
+    expect(updateArg.data.referrerId).toBeUndefined();
+    expect(mockedPrisma.referrer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ sourceLeadId: "lead-1", displayName: "قاسم رضایی" }),
+    });
   });
 
   it("برگشت از وضعیت تبدیل → فیلدهای بیمه‌نامه پاک می‌شوند", async () => {

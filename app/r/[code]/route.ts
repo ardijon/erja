@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { logReferralClick, setReferralCookieFirstTouch } from "@/lib/referral";
+import { logReferralClick, setReferralCookieLastTouch } from "@/lib/referral";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -32,11 +32,11 @@ export async function GET(
     return NextResponse.redirect(new URL("/", request.url), 302);
   }
 
-  // Valid → set signed referral cookie (first-touch wins) and render landing page
+  // Valid → set signed referral cookie (آخرین معرفی آگاهانه برنده است) and render landing page
   const redirectUrl = new URL(`/ref/${encodeURIComponent(trimmed)}`, request.url);
 
   const response = NextResponse.redirect(redirectUrl, 302);
-  await setReferralCookieFirstTouch(trimmed, request, response);
+  await setReferralCookieLastTouch(trimmed, request, response);
 
   return response;
 }

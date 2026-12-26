@@ -5,6 +5,7 @@ import { RateClient } from "@/components/rate/RateClient";
 import { lookupRatingToken } from "@/lib/rating";
 import { buildReferralBaseUrl } from "@/lib/referral-codes";
 import { prisma } from "@/lib/db";
+import { getSiteContent } from "@/lib/site-content";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,9 +21,9 @@ export default async function RatePage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const lookup = await lookupRatingToken(token);
+  const [lookup, content] = await Promise.all([lookupRatingToken(token), getSiteContent()]);
 
-  // لینک ارجاع شخصی صاحب امتیاز — تا بعد از ثبت امتیاز، خودش لینکش را بگیرد
+  // لینک معرفی شخصی صاحب امتیاز — فقط بعد از رضایت بالا پیشنهاد می‌شود
   const referralBase = buildReferralBaseUrl();
   let referralUrl = referralBase;
   if (lookup.valid) {
@@ -40,6 +41,7 @@ export default async function RatePage({
           token={token}
           referrerName={lookup.referrerName ?? null}
           referralUrl={referralUrl}
+          agentName={content.name}
         />
       ) : (
         <Card className="w-full max-w-sm">

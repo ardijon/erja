@@ -32,7 +32,7 @@ import {
 
 const mockedFindUnique = vi.mocked(prisma.referrer.findUnique);
 
-const asReferrer = (id: string) => ({ id, code: id, displayName: id, createdAt: new Date() });
+const asReferrer = (id: string) => ({ id, code: id, displayName: id, phone: null, sourceLeadId: null, createdAt: new Date() });
 
 beforeEach(() => {
   vi.clearAllMocks();

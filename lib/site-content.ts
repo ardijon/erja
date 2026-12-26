@@ -9,8 +9,8 @@ export const DEFAULT_SECTION_TEXT = {
   calculatorTitle: "در ۳۰ ثانیه بفهمید خانواده‌تان به چه عددی نیاز دارد",
   calculatorDesc: "با وارد کردن اطلاعات زیر، برآورد اولیه پوشش پیشنهادی را به‌صورت تخمینی مشاهده کنید.",
   faqPreviewTitle: "پرسش‌های پرتکرار",
-  referralTitle: "لینک اختصاصی ارجاع شما را دارید؟",
-  referralDesc: "اگر از طریق یکی از بیمه‌شده‌های ما به این صفحه آمده‌ید، مشاوره شما با همان ارجاع ثبت می‌شود.",
+  referralTitle: "بیمه‌شده ما هستید؟",
+  referralDesc: "اگر از مشاوره‌تان راضی بودید، لینک معرفی شخصی‌تان را بگیرید و فقط برای کسی بفرستید که فکر می‌کنید به کارش می‌آید. متن آماده هم همراهش می‌آید و لازم نیست چیزی را توضیح دهید.",
 } as const;
 
 // Fallback values (used when DB not yet migrated or query fails)
@@ -266,8 +266,14 @@ function toResolved(row: RawSiteContent): ResolvedSiteContent {
     calculatorTitle: row.calculatorTitle ?? DEFAULT_SECTION_TEXT.calculatorTitle,
     calculatorDesc: row.calculatorDesc ?? DEFAULT_SECTION_TEXT.calculatorDesc,
     faqPreviewTitle: row.faqPreviewTitle ?? DEFAULT_SECTION_TEXT.faqPreviewTitle,
-    referralTitle: row.referralTitle ?? DEFAULT_SECTION_TEXT.referralTitle,
-    referralDesc: row.referralDesc ?? DEFAULT_SECTION_TEXT.referralDesc,
+    referralTitle:
+      row.referralTitle && row.referralTitle !== "لینک اختصاصی ارجاع شما را دارید؟"
+        ? row.referralTitle
+        : DEFAULT_SECTION_TEXT.referralTitle,
+    referralDesc:
+      row.referralDesc && !row.referralDesc.includes("با همان ارجاع ثبت می‌شود")
+        ? row.referralDesc
+        : DEFAULT_SECTION_TEXT.referralDesc,
     updatedAt: row.updatedAt,
     createdAt: row.createdAt,
   };

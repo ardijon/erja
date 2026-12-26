@@ -128,36 +128,38 @@ export async function setReferralCookie(code: string, response: NextResponse): P
 }
 
 /**
- * مدل انتساب first-touch: اولین کد معتبری که مهمان از آن عبور می‌کند برنده است.
- * اگر کوکی امضاشده معتبر برای کد موجود در DB از قبل هست، دست نمی‌زنیم
- * (کوکی منقضی در مرورگر پاک شده و نمی‌رسد؛ کوکی دستکاری‌شده verify نمی‌شود
- * و کوکی کوکی حذف‌شده هم اصلاً نمی‌رسد — در هر دو حالت کوکی جدید ست می‌شود).
- * کوکیِ معتبرِ متعلق به معرفِ حذف‌شده هم اعتبار ندارد و بازنویسی می‌شود.
- *
- * خروجی: set = کوکی جدید ست شد، preserved = انتساب قبلی حفظ شد.
+ * مدل انتساب: آخرین لینک معرفی‌ای که مهمان آگاهانه باز می‌کند برنده است.
+ * اگر دوست بعداً با معرفی شخص دیگری بیاید، همان معرفی تازه ثبت می‌شود؛
+ * مهمان همیشه می‌تواند معرفی را از صفحه اصلی یا صفحه معرفی حذف کند.
+ * خروجی: set = کوکی جدید ست شد، preserved = همان کد قبلی بود.
  */
-export async function setReferralCookieFirstTouch(
+export async function setReferralCookieLastTouch(
   code: string,
   request: NextRequest,
   response: NextResponse,
 ): Promise<{ set: boolean; preserved: boolean }> {
   const existing = getReferralCode(request);
-  if (existing) {
-    // همان کد → هیچ کاری لازم نیست (idempotent)
-    if (existing === code) {
-      return { set: false, preserved: true };
-    }
-    // کد متفاوت → فقط اگر معرف قدیمی هنوز در DB هست، حفظ می‌شود
+  if (existing === code) {
     const stillExists = await prisma.referrer.findUnique({
-      where: { code: existing },
+      where: { code },
       select: { id: true },
     });
-    if (stillExists) {
-      return { set: false, preserved: true };
-    }
+    if (stillExists) return { set: false, preserved: true };
   }
   const ok = await setReferralCookie(code, response);
   return { set: ok, preserved: false };
+}
+
+/** حذف معرفی از طرف خود مهمان — «معرف من نیست / بدون معرفی ادامه می‌دهم» */
+export function clearReferralCookie(response: NextResponse): void {
+  response.cookies.set(REFERRAL_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+    expires: new Date(0),
+    secure: env.NODE_ENV === "production",
+  });
 }
 
 /**

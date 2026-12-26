@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAuthToken, verifySession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { LEAD_STATUSES, normalizeStatus } from "@/lib/lead-status";
+import { normalizeIranianMobile } from "@/lib/phone";
 import { generateUniqueReferralCode } from "@/lib/referral-codes";
 
 export const runtime = "nodejs";
@@ -62,20 +63,63 @@ export async function PATCH(
     // وضعیت‌های قدیمی (contacted/closed) را به چرخه جدید نگاشت می‌کنیم
     const nextStatus: string = data.status ?? normalizeStatus(existing.status);
     const updateData: Record<string, unknown> = { ...data };
-    let createdReferrer: { code: string; displayName: string } | null = null;
+    type ReferrerPrompt = { code: string; displayName: string; phone: string | null };
+    let createdReferrer: ReferrerPrompt | null = null;
+    let thankReferrer: ReferrerPrompt | null = null;
+    const newlyConverted =
+      nextStatus === "converted" && normalizeStatus(existing.status) !== "converted";
 
     if (nextStatus === "converted") {
       updateData.policyAt =
         existing.policyAt ?? (data.policyNumber !== undefined ? new Date() : existing.policyAt) ?? new Date();
 
-      // فاز ۲ — تبدیل مشتری به معرف: اگر سرنخ معرف ندارد، خودکار کد معرف می‌سازیم
-      if (!existing.referrerId) {
+      // مشتری بیمه‌شده حالا خودش می‌تواند معرف باشد؛ پروفایل معرف او جدا از
+      // «معرفِ این سرنخ» است و انتساب سرنخ به معرف اصلی دست‌نخورده می‌ماند.
+      const customerPhone =
+        normalizeIranianMobile(data.phone ?? existing.phone) ?? (data.phone ?? existing.phone);
+      let profile = await prisma.referrer.findUnique({
+        where: { sourceLeadId: existing.id },
+      });
+      if (!profile && customerPhone) {
+        profile = await prisma.referrer.findFirst({ where: { phone: customerPhone } });
+      }
+      if (!profile) {
         const code = await generateUniqueReferralCode();
-        const referrer = await prisma.referrer.create({
-          data: { code, displayName: existing.name },
+        profile = await prisma.referrer.create({
+          data: {
+            code,
+            displayName: data.name ?? existing.name,
+            phone: customerPhone,
+            sourceLeadId: existing.id,
+          },
         });
-        updateData.referrerId = referrer.id;
-        createdReferrer = { code: referrer.code, displayName: referrer.displayName };
+      } else if (!profile.sourceLeadId || !profile.phone) {
+        profile = await prisma.referrer.update({
+          where: { id: profile.id },
+          data: {
+            sourceLeadId: profile.sourceLeadId ?? existing.id,
+            phone: profile.phone ?? customerPhone,
+          },
+        });
+      }
+      createdReferrer = {
+        code: profile.code,
+        displayName: profile.displayName,
+        phone: profile.phone,
+      };
+
+      // تشکر از معرف اصلی، بدون گفتن نام یا نتیجه مشاوره مشتری
+      if (newlyConverted && existing.referrerId) {
+        const referrer = await prisma.referrer.findUnique({
+          where: { id: existing.referrerId },
+        });
+        if (referrer) {
+          thankReferrer = {
+            code: referrer.code,
+            displayName: referrer.displayName,
+            phone: referrer.phone,
+          };
+        }
       }
     } else {
       updateData.policyNumber = null;
@@ -83,7 +127,10 @@ export async function PATCH(
     }
 
     const updated = await prisma.lead.update({ where: { id }, data: updateData });
-    return NextResponse.json({ success: true, lead: updated, createdReferrer }, { status: 200 });
+    return NextResponse.json(
+      { success: true, lead: updated, createdReferrer, thankReferrer },
+      { status: 200 },
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to update lead";
     return NextResponse.json({ error: message }, { status: 500 });

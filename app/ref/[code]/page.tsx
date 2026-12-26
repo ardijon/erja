@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SealMark } from "@/components/shared/SealMark";
+import { ClearReferralButton } from "@/components/ref/ClearReferralButton";
 import { ReferralBeacon } from "@/components/ref/ReferralBeacon";
 import { getSiteContent } from "@/lib/site-content";
 import { prisma } from "@/lib/db";
@@ -26,11 +27,13 @@ export default async function RefLandingPage({
 }) {
   const { code } = await params;
 
-  // نمایش فقط برای کد معتبر — کد نامعتبر همان اطلاعات عمومی بدون معرف
-  const referrer = await prisma.referrer.findUnique({
-    where: { code },
-    select: { displayName: true },
-  });
+  // نمایش فقط برای کد معتبر — کد نامعتبر یا خطای دیتابیس: اطلاعات عمومی بدون معرف
+  const referrer = await prisma.referrer
+    .findUnique({
+      where: { code },
+      select: { displayName: true },
+    })
+    .catch(() => null);
 
   // اگر کوکی معتبر همین کد هست، کلیک قبلاً شمرده شده — beacon لازم نیست
   const cookieStore = await cookies();
@@ -60,8 +63,8 @@ export default async function RefLandingPage({
           <div className="flex flex-col gap-2">
             {referrer ? (
               <p className="text-sm leading-7 text-muted-foreground">
-                از طرف <span className="font-bold text-foreground">{referrer.displayName}</span> به این‌جا
-                آمدید — خوش آمدید!
+                <span className="font-bold text-foreground">{referrer.displayName}</span> شما را معرفی
+                کرده است — خوش آمدید!
               </p>
             ) : (
               <p className="text-sm leading-7 text-muted-foreground">خوش آمدید!</p>
@@ -80,17 +83,22 @@ export default async function RefLandingPage({
             <span aria-hidden>·</span>
             <span className="font-medium text-foreground">+{toFa(content.insuredCount)} بیمه‌شده</span>
             <span aria-hidden>·</span>
-            <span>مشاوره‌ی شما با همین ارجاع ثبت می‌شود</span>
+            <span>برآورد اولیه پوشش، بدون تعهد</span>
           </div>
 
           <Button asChild size="lg" className="w-full">
-            <Link href="/#calculator">شروع مشاوره — محاسبه پوشش موردنیاز</Link>
+            <Link href="/#calculator">محاسبه پوشش من</Link>
           </Button>
 
-          <p className="text-xs leading-6 text-muted-foreground">
-            با لمس دکمه بالا، مشاوره و برآورد شما با معرفی{" "}
-            {referrer ? referrer.displayName : "معرف"} ثبت خواهد شد.
-          </p>
+          {referrer ? (
+            <>
+              <p className="text-xs leading-6 text-muted-foreground">
+                {referrer.displayName} از اطلاعات مالی و نتیجه مشاوره شما باخبر نمی‌شود؛ فقط
+                نماینده می‌داند با معرفی او آمده‌اید.
+              </p>
+              <ClearReferralButton redirectTo="/#calculator" />
+            </>
+          ) : null}
         </CardContent>
       </Card>
     </div>

@@ -26,14 +26,15 @@ import {
   REFERRAL_COOKIE_NAME,
   getReferralCode,
   setReferralCookie,
-  setReferralCookieFirstTouch,
+  setReferralCookieLastTouch,
+  clearReferralCookie,
   signReferralCode,
   verifySignedReferralValue,
 } from "./referral";
 
 const mockedFindUnique = vi.mocked(prisma.referrer.findUnique);
 
-const asReferrer = (id: string) => ({ id, code: id, displayName: id, createdAt: new Date() });
+const asReferrer = (id: string) => ({ id, code: id, displayName: id, phone: null, sourceLeadId: null, createdAt: new Date() });
 
 function makeRequest(cookieHeader?: string): NextRequest {
   const headers = new Headers();
@@ -87,28 +88,28 @@ describe("getReferralCode", () => {
   });
 });
 
-describe("setReferralCookieFirstTouch (مدل انتساب — تست جدولی)", () => {
+describe("setReferralCookieLastTouch (مدل انتساب — تست جدولی)", () => {
   it("بدون کوکی قبلی → کوکی جدید ست می‌شود", async () => {
     mockedFindUnique.mockResolvedValue(asReferrer("r1"));
     const req = makeRequest();
     const res = new NextResponse(null);
 
-    const result = await setReferralCookieFirstTouch("ARD12", req, res);
+    const result = await setReferralCookieLastTouch("ARD12", req, res);
 
     expect(result).toEqual({ set: true, preserved: false });
     const cookie = res.cookies.get(REFERRAL_COOKIE_NAME);
     expect(cookie?.value).toBe(signed("ARD12"));
   });
 
-  it("کوکی معتبر کد A + عبور از لینک کد B → کوکی A حفظ می‌شود (first-touch)", async () => {
-    mockedFindUnique.mockResolvedValue(asReferrer("r1"));
+  it("کوکی معتبر کد A + عبور آگاهانه از لینک کد B → معرفی تازه B ثبت می‌شود", async () => {
+    mockedFindUnique.mockResolvedValue(asReferrer("r2"));
     const req = makeRequest(`${REFERRAL_COOKIE_NAME}=${encodeURIComponent(signed("A01"))}`);
     const res = new NextResponse(null);
 
-    const result = await setReferralCookieFirstTouch("B02", req, res);
+    const result = await setReferralCookieLastTouch("B02", req, res);
 
-    expect(result).toEqual({ set: false, preserved: true });
-    expect(res.cookies.get(REFERRAL_COOKIE_NAME)).toBeUndefined();
+    expect(result).toEqual({ set: true, preserved: false });
+    expect(res.cookies.get(REFERRAL_COOKIE_NAME)?.value).toBe(signed("B02"));
   });
 
   it("کوکی معتبر همان کد → بدون تغییر (idempotent)", async () => {
@@ -116,7 +117,7 @@ describe("setReferralCookieFirstTouch (مدل انتساب — تست جدولی
     const req = makeRequest(`${REFERRAL_COOKIE_NAME}=${encodeURIComponent(signed("A01"))}`);
     const res = new NextResponse(null);
 
-    const result = await setReferralCookieFirstTouch("A01", req, res);
+    const result = await setReferralCookieLastTouch("A01", req, res);
 
     expect(result).toEqual({ set: false, preserved: true });
     expect(res.cookies.get(REFERRAL_COOKIE_NAME)).toBeUndefined();
@@ -127,7 +128,7 @@ describe("setReferralCookieFirstTouch (مدل انتساب — تست جدولی
     const req = makeRequest(`${REFERRAL_COOKIE_NAME}=FAKE.garbage`);
     const res = new NextResponse(null);
 
-    const result = await setReferralCookieFirstTouch("B02", req, res);
+    const result = await setReferralCookieLastTouch("B02", req, res);
 
     expect(result.set).toBe(true);
     expect(res.cookies.get(REFERRAL_COOKIE_NAME)?.value).toBe(signed("B02"));
@@ -135,14 +136,12 @@ describe("setReferralCookieFirstTouch (مدل انتساب — تست جدولی
 
   it("کوکی معتبر ولی معرفش حذف شده → کوکی جدید ست می‌شود", async () => {
     mockedFindUnique.mockReset();
-    mockedFindUnique
-      .mockResolvedValueOnce(null) // معرفِ کوکی قبلی (DEAD) حذف شده
-      .mockResolvedValueOnce(asReferrer("r2")); // کد جدید (B02) معتبر است
+    mockedFindUnique.mockResolvedValueOnce(asReferrer("r2")); // کد جدید (B02) معتبر است
 
     const req = makeRequest(`${REFERRAL_COOKIE_NAME}=${encodeURIComponent(signed("DEAD") )}`);
     const res = new NextResponse(null);
 
-    const result = await setReferralCookieFirstTouch("B02", req, res);
+    const result = await setReferralCookieLastTouch("B02", req, res);
 
     expect(result.set).toBe(true);
     expect(res.cookies.get(REFERRAL_COOKIE_NAME)?.value).toBe(signed("B02"));
@@ -153,7 +152,7 @@ describe("setReferralCookieFirstTouch (مدل انتساب — تست جدولی
     const req = makeRequest();
     const res = new NextResponse(null);
 
-    const result = await setReferralCookieFirstTouch("NOPE", req, res);
+    const result = await setReferralCookieLastTouch("NOPE", req, res);
 
     expect(result).toEqual({ set: false, preserved: false });
     expect(res.cookies.get(REFERRAL_COOKIE_NAME)).toBeUndefined();
@@ -172,5 +171,16 @@ describe("setReferralCookie (تابع پایه)", () => {
     expect(cookie?.httpOnly).toBe(true);
     expect(cookie?.sameSite).toBe("lax");
     expect(cookie?.maxAge).toBe(30 * 24 * 60 * 60);
+  });
+});
+
+describe("clearReferralCookie", () => {
+  it("معرفی را با کوکی منقضی حذف می‌کند", () => {
+    const res = new NextResponse(null);
+    clearReferralCookie(res);
+    const cookie = res.cookies.get(REFERRAL_COOKIE_NAME);
+    expect(cookie?.value).toBe("");
+    expect(cookie?.maxAge).toBe(0);
+    expect(cookie?.httpOnly).toBe(true);
   });
 });

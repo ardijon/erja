@@ -133,3 +133,29 @@ Notes:
 ## 5. Open / deferred decisions
 - **Referral reward mechanism:** not implemented in code. Any cash/discount reward for referrals must be cleared with بیمه مرکزی and the underlying insurer first (legal note in the client's own proposal doc); code only tracks attribution and counts.
 - **Multi-client scaling:** for now, one deployment = one client, one `content/client.config.ts`, one SQLite file, one domain. If/when 5+ client sites exist, revisit whether a single multi-tenant deployment (like Rahyar's RLS pattern) is worth the added complexity — do not build that now.
+
+## 6. «معرفی به دوستان» (current referral flow, 2026-12-26)
+
+Three roles, always named separately in UI copy: **agent** (نماینده),
+**referring insured** (بیمه‌شده معرف), **referred friend** (دوست معرفی‌شده).
+
+1. The agent creates the insured's introduction link in the dashboard
+   (name + phone), or approves a link request the insured submitted on the
+   homepage (`ReferralRequest`, pending → approved/rejected). One phone
+   number gets one link; re-creating returns the existing link.
+2. The agent sends a ready message (`lib/referral-messages.ts`) by
+   copy/share/WhatsApp/Telegram, with friend-page preview and QR. The
+   insured only forwards the ready text, written in their own voice.
+3. The friend opens `/r/[code]` → `/ref/[code]`: latest explicit link wins,
+   signed cookie, 30-day attribution window (the link itself never
+   expires). The landing names the referrer, states the referrer learns
+   nothing about the friend's finances or consultation result, and offers
+   «بدون معرفی ادامه می‌دهم» (`POST /api/referral/clear`).
+4. Rating and introduction are never asked in the same message. A rating
+   of 4–5 shows the ready introduction text; 1–3 shows follow-up only.
+   Policy issuance prompts a thank-you to the original referrer (no counts,
+   no names, no results) and the new insured's own introduction message.
+5. `Referrer.sourceLeadId` is the insured's own profile; `Lead.referrerId`
+   is who introduced that lead. They are different relations — a lead must
+   never become its own referrer. Referrer statistics stay in the dashboard
+   and are never sent to the referrer.
