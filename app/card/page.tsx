@@ -1,13 +1,27 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { headers } from "next/headers";
+import { Phone, Star, UserPlus } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { QrBlock } from "@/components/card/QrBlock";
+import { ShareCardButton } from "@/components/card/ShareCardButton";
+import {
+  WhatsAppIcon,
+  TelegramIcon,
+  EitaaIcon,
+  RubikaIcon,
+} from "@/components/shared/CustomIcons";
+import { SealMark } from "@/components/shared/SealMark";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
+import { formatNumberFa, toPersianDigits } from "@/lib/format";
 import { env } from "@/lib/env";
-import { getSiteContent, buildTelegramUrl } from "@/lib/site-content";
+import {
+  getSiteContent,
+  buildTelegramUrl,
+  buildEitaaUrl,
+  buildRubikaUrl,
+} from "@/lib/site-content";
 
 export const dynamic = "force-dynamic";
 
@@ -42,61 +56,143 @@ async function getCardUrl(): Promise<string> {
 export default async function CardPage() {
   const cardUrl = await getCardUrl();
   const content = await getSiteContent();
-  const whatsappHref = buildWhatsAppUrl(content.whatsapp.number, content.whatsapp.openerMessage);
-  const telegramHref = content.telegram.username
-    ? buildTelegramUrl(content.telegram.username, content.telegram.message)
-    : null;
+  const hasRealPhoto = content.photo && !content.photo.includes("profile-placeholder");
+
+  const channels = [
+    {
+      key: "call",
+      label: "تماس تلفنی",
+      href: `tel:${content.phone.replace(/[^+\d]/g, "")}`,
+      icon: <Phone className="size-6" aria-hidden />,
+      external: false,
+    },
+    {
+      key: "whatsapp",
+      label: "پیام در واتساپ",
+      href: buildWhatsAppUrl(content.whatsapp.number, content.whatsapp.openerMessage),
+      icon: <WhatsAppIcon className="size-6" />,
+      external: true,
+    },
+    ...(content.telegram.username
+      ? [
+          {
+            key: "telegram",
+            label: "پیام در تلگرام",
+            href: buildTelegramUrl(content.telegram.username, content.telegram.message),
+            icon: <TelegramIcon className="size-6" />,
+            external: true,
+          },
+        ]
+      : []),
+    ...(content.eitaa.username
+      ? [
+          {
+            key: "eitaa",
+            label: "پیام در ایتا",
+            href: buildEitaaUrl(content.eitaa.username, content.eitaa.message),
+            icon: <EitaaIcon className="size-6" />,
+            external: true,
+          },
+        ]
+      : []),
+    ...(content.rubika.username
+      ? [
+          {
+            key: "rubika",
+            label: "پیام در روبیکا",
+            href: buildRubikaUrl(content.rubika.username, content.rubika.message),
+            icon: <RubikaIcon className="size-6" />,
+            external: true,
+          },
+        ]
+      : []),
+  ];
+
+  const stats = [
+    { value: `${formatNumberFa(content.insuredCount)}+`, label: "بیمه‌شده" },
+    { value: formatNumberFa(content.yearsExperience), label: "سال سابقه" },
+    {
+      value: toPersianDigits(content.satisfactionScore.toFixed(1)).replace(".", "٫"),
+      label: "رضایت از ۵",
+    },
+  ];
 
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col items-center justify-center px-4 py-8">
-      <div className="flex w-full flex-col items-center gap-6 text-center">
-        <div className="size-28 overflow-hidden rounded-full bg-muted ring-1 ring-primary/25 ring-offset-2 ring-offset-background sm:size-32">
-          <Image
-            src={content.photo}
-            alt={`عکس ${content.name}`}
-            width={128}
-            height={128}
-            priority
-            sizes="128px"
-            className="size-28 object-cover sm:size-32"
-          />
-        </div>
+      <div className="relative w-full overflow-hidden rounded-3xl bg-pine px-6 py-8 text-center text-pine-foreground shadow-[0_24px_48px_-24px_rgb(12_29_23/0.55)]">
+        <SealMark className="pointer-events-none absolute -top-10 -start-10 size-44 opacity-[0.07]" />
+        <SealMark className="pointer-events-none absolute -bottom-12 -end-12 size-52 opacity-[0.05]" />
 
-        <div className="flex flex-col items-center gap-2">
-          <h1 className="text-xl font-bold sm:text-2xl">{content.name}</h1>
-          <p className="text-sm text-muted-foreground">{content.title}</p>
-          {content.bio ? (
-            <p className="max-w-sm text-sm leading-7 text-muted-foreground">{content.bio}</p>
-          ) : null}
-        </div>
+        <div className="relative flex flex-col items-center gap-5">
+          {hasRealPhoto ? (
+            <div className="size-32 overflow-hidden rounded-full ring-2 ring-primary ring-offset-4 ring-offset-pine sm:size-36">
+              <Image
+                src={content.photo}
+                alt={`عکس ${content.name}`}
+                width={144}
+                height={144}
+                priority
+                sizes="144px"
+                className="size-32 object-cover sm:size-36"
+              />
+            </div>
+          ) : (
+            <div className="flex size-32 items-center justify-center rounded-full bg-pine-foreground/10 ring-2 ring-primary ring-offset-4 ring-offset-pine sm:size-36">
+              <SealMark className="size-20 opacity-80" />
+            </div>
+          )}
 
-        <div className="flex w-full flex-col gap-3">
-          <Button asChild className="w-full" size="lg">
-            <a href="/api/vcard" download aria-label="افزودن به مخاطبین">
-              افزودن به مخاطبین ＋
-            </a>
-          </Button>
+          <div className="flex flex-col items-center gap-1.5">
+            <h1 className="text-2xl font-bold sm:text-3xl">{content.name}</h1>
+            <p className="text-sm font-medium text-primary">{content.title}</p>
+            {content.shortBio ? (
+              <p className="max-w-xs text-sm leading-7 text-pine-foreground/80">
+                {content.shortBio}
+              </p>
+            ) : null}
+          </div>
 
-          <Button asChild variant="outline" className="w-full" size="lg">
-            <a href={whatsappHref} target="_blank" rel="noopener noreferrer" aria-label="پیام در واتساپ">
-              پیام در واتساپ
-            </a>
-          </Button>
+          <div className="grid w-full grid-cols-3 rounded-2xl bg-pine-foreground/[0.06] py-3">
+            {stats.map((s) => (
+              <div key={s.label} className="flex flex-col items-center gap-0.5 px-2">
+                <span className="tnum flex items-center gap-1 text-lg font-bold text-primary">
+                  {s.label === "رضایت از ۵" ? (
+                    <Star className="size-4 fill-current" aria-hidden />
+                  ) : null}
+                  {s.value}
+                </span>
+                <span className="text-xs text-pine-foreground/70">{s.label}</span>
+              </div>
+            ))}
+          </div>
 
-          {telegramHref ? (
-            <Button asChild variant="outline" className="w-full" size="lg">
-              <a href={telegramHref} target="_blank" rel="noopener noreferrer" aria-label="پیام در تلگرام">
-                پیام در تلگرام
+          <div className="flex items-center justify-center gap-3" role="group" aria-label="راه‌های تماس">
+            {channels.map((c) => (
+              <a
+                key={c.key}
+                href={c.href}
+                {...(c.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                aria-label={c.label}
+                title={c.label}
+                className="flex size-12 items-center justify-center rounded-full bg-pine-foreground/10 text-pine-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {c.icon}
+              </a>
+            ))}
+          </div>
+
+          <div className="flex w-full flex-col gap-3">
+            <Button asChild className="w-full" size="lg">
+              <a href="/api/vcard" download aria-label="افزودن به مخاطبین">
+                <UserPlus className="size-5" aria-hidden />
+                افزودن به مخاطبین
               </a>
             </Button>
-          ) : null}
-        </div>
+            <ShareCardButton url={cardUrl} name={content.name} />
+          </div>
 
-        <Card className="w-full">
-          <CardContent className="flex flex-col items-center gap-3 p-4">
-            <QrBlock url={cardUrl} size={176} />
-          </CardContent>
-        </Card>
+          <QrBlock url={cardUrl} size={128} />
+        </div>
       </div>
     </div>
   );

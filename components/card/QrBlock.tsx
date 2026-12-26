@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { Download } from "lucide-react";
+
 import { Skeleton } from "@/components/ui/skeleton";
 
 interface QrBlockProps {
@@ -8,17 +10,19 @@ interface QrBlockProps {
   size?: number;
 }
 
-export function QrBlock({ url, size = 180 }: QrBlockProps) {
+/** QR کوچک کارت دیجیتال روی زمینه تیره + دانلود نسخه بزرگ. */
+export function QrBlock({ url, size = 128 }: QrBlockProps) {
   const [loaded, setLoaded] = React.useState(false);
   const [error, setError] = React.useState(false);
 
-  const qrSrc = `/api/qr?url=${encodeURIComponent(url)}&width=${size}`;
+  const qrSrc = `/api/qr?url=${encodeURIComponent(url)}&width=${size * 2}`;
+  const downloadSrc = `/api/qr?url=${encodeURIComponent(url)}&width=512`;
 
   if (error) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-lg border bg-card p-4">
-        <p className="text-sm text-destructive">خطا در بارگذاری QR</p>
-        <p className="text-xs text-muted-foreground break-all" dir="ltr">
+      <div className="flex flex-col items-center gap-2">
+        <p className="text-sm text-pine-foreground/80">خطا در بارگذاری QR</p>
+        <p className="max-w-[260px] break-all text-xs text-pine-foreground/60" dir="ltr">
           {url}
         </p>
       </div>
@@ -26,10 +30,9 @@ export function QrBlock({ url, size = 180 }: QrBlockProps) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg border bg-card p-4">
-      <p className="text-xs text-muted-foreground">QR برای اشتراک‌گذاری بیشتر</p>
-      <div className="relative" style={{ width: size, height: size }}>
-        {!loaded && <Skeleton className="absolute inset-0 rounded-lg" />}
+    <div className="flex flex-col items-center gap-2.5">
+      <div className="relative rounded-2xl bg-white p-2.5" style={{ width: size + 20, height: size + 20 }}>
+        {!loaded && <Skeleton className="absolute inset-2.5 rounded-lg" />}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={qrSrc}
@@ -38,13 +41,19 @@ export function QrBlock({ url, size = 180 }: QrBlockProps) {
           height={size}
           onLoad={() => setLoaded(true)}
           onError={() => setError(true)}
-          className={`rounded-lg border bg-white p-2 ${loaded ? "block" : "hidden"}`}
+          className={`rounded-lg ${loaded ? "block" : "hidden"}`}
           loading="eager"
         />
       </div>
-      <p className="text-xs text-muted-foreground break-all max-w-[260px]" dir="ltr">
-        {url}
-      </p>
+      <p className="text-xs text-pine-foreground/70">برای اشتراک‌گذاری بیشتر اسکن کنید</p>
+      <a
+        href={downloadSrc}
+        download="erja-card-qr.png"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full px-2 py-1"
+      >
+        <Download className="size-3.5" aria-hidden />
+        دانلود QR
+      </a>
     </div>
   );
 }

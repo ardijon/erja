@@ -59,7 +59,7 @@ export default async function Home() {
         />
       </Reveal>
       <Reveal>
-        <FaqSection items={faqItems} title={content.faqPreviewTitle} />
+        <FaqSection items={faqItems.slice(0, 5)} title={content.faqPreviewTitle} />
       </Reveal>
     </div>
   );

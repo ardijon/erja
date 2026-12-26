@@ -7,14 +7,16 @@ import { EmptyState } from "@/components/shared/EmptyState";
 
 interface FaqAccordionProps {
   items: FaqItem[];
+  emptyTitle?: string;
+  emptyDescription?: string;
 }
 
-export function FaqAccordion({ items }: FaqAccordionProps) {
+export function FaqAccordion({ items, emptyTitle, emptyDescription }: FaqAccordionProps) {
   if (items.length === 0) {
     return (
       <EmptyState
-        title="پرسشی در این دسته یافت نشد"
-        description="دسته دیگری را انتخاب کنید یا همه پرسش‌ها را ببینید."
+        title={emptyTitle ?? "پرسشی در این دسته یافت نشد"}
+        description={emptyDescription ?? "دسته دیگری را انتخاب کنید یا همه پرسش‌ها را ببینید."}
       />
     );
   }

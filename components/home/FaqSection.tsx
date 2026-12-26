@@ -1,6 +1,8 @@
 "use client";
 
-import * as React from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 type FaqItem = {
@@ -16,61 +18,25 @@ interface FaqSectionProps {
 }
 
 export function FaqSection({ items, title = "پرسش‌های پرتکرار" }: FaqSectionProps) {
-  const [activeCategory, setActiveCategory] = React.useState<string | null>(null);
-
-  const categories = React.useMemo(() => {
-    const cats = new Set(items.map((i) => i.category));
-    return Array.from(cats);
-  }, [items]);
-
-  const filtered = React.useMemo(() => {
-    if (!activeCategory) return items;
-    return items.filter((i) => i.category === activeCategory);
-  }, [items, activeCategory]);
-
   if (items.length === 0) return null;
 
   return (
     <section aria-labelledby="faq-section-heading" className="flex flex-col gap-4">
-      <h2 id="faq-section-heading" className="text-base font-semibold">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="faq-section-heading" className="text-lg font-bold">
+          {title}
+        </h2>
+        <Link
+          href="/faq"
+          className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary-strong underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full px-2 py-1"
+        >
+          همه پرسش‌ها
+          <ArrowLeft className="size-4" aria-hidden />
+        </Link>
+      </div>
 
-      {categories.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveCategory(null)}
-            className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
-              activeCategory === null
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-secondary text-secondary-foreground border-transparent hover:bg-accent"
-            }`}
-          >
-            همه ({items.length})
-          </button>
-          {categories.map((cat) => {
-            const count = items.filter((i) => i.category === cat).length;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setActiveCategory(activeCategory === cat ? null : cat)}
-                className={`text-xs px-3 py-1.5 rounded-full border transition-colors ${
-                  activeCategory === cat
-                    ? "bg-primary text-primary-foreground border-primary"
-                    : "bg-secondary text-secondary-foreground border-transparent hover:bg-accent"
-                }`}
-              >
-                {cat} ({count})
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <Accordion type="single" collapsible className="w-full rounded-lg border bg-card px-4">
-        {filtered.map((item) => (
+      <Accordion type="single" collapsible className="w-full rounded-2xl border bg-card px-4">
+        {items.map((item) => (
           <AccordionItem key={item.id} value={item.id} className="last:border-0">
             <AccordionTrigger className="text-start leading-6 text-sm">
               {item.question}
