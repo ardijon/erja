@@ -29,6 +29,8 @@
   --color-pine: var(--pine);
   --color-pine-foreground: var(--pine-foreground);
   --color-telegram: var(--telegram);
+  --color-eitaa: var(--eitaa);
+  --color-rubika: var(--rubika);
   --font-sans: var(--font-vazirmatn);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -76,6 +78,8 @@
   --pine: #17352b;
   --pine-foreground: #f3ecdc;
   --telegram: #229ed9;
+  --eitaa: #e8434a;
+  --rubika: #4a4a4a;
   --radius: 0.375rem;
 }
 
@@ -109,6 +113,8 @@
   --pine: #0c1d17;
   --pine-foreground: #ede7da;
   --telegram: #3aa8dd;
+  --eitaa: #e8434a;
+  --rubika: #6b6b6b;
 }
 
 @layer base {
@@ -134,43 +140,18 @@
   }
 }
 
-/* Floating label pattern for RTL forms */
-.ff-ctl {
-  position: relative;
+/*
+ * کارت‌های پنل مدیریت — همان زبان صفحه اصلی: شعاع بزرگ‌تر، hairline
+ * و سایه بسیار ملایم سبز کاج (نه سایه سنگین کارت‌اپ).
+ */
+.admin-card {
+  border-radius: 1rem;
+  box-shadow:
+    0 1px 2px rgb(23 53 43 / 0.05),
+    0 12px 28px -20px rgb(23 53 43 / 0.28);
 }
-.ff-lbl {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: 12px;
-  z-index: 10;
-  pointer-events: none;
-  -webkit-transform: translateY(-50%) scale(1);
-  transform: translateY(-50%) scale(1);
-  -webkit-transition: all 0.2s cubic-bezier(0, 0, 0.2, 1);
-  transition: all 0.2s cubic-bezier(0, 0, 0.2, 1);
-  -webkit-transform-origin: top end;
-  transform-origin: top right;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1;
-  background: var(--background);
-  padding: 0 4px;
-}
-.peer:focus ~ .ff-lbl,
-.peer:not(:placeholder-shown) ~ .ff-lbl {
-  -webkit-transform: translateY(-100%) scale(0.75);
-  transform: translateY(-100%) scale(0.75);
-  color: var(--primary);
-}
-textarea.peer ~ .ff-lbl {
-  inset-inline-start: 12px;
-  top: 12px;
-  -webkit-transform-origin: right top;
-  transform-origin: right top;
-}
-textarea.peer:focus ~ .ff-lbl,
-textarea.peer:not(:placeholder-shown) ~ .ff-lbl {
-  -webkit-transform: scale(0.75);
-  transform: scale(0.75);
-  top: 4px;
+.dark .admin-card {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 12px 28px -20px rgb(0 0 0 / 0.6);
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, ExternalLink, MessageCircle, Send } from "lucide-react";
+import { Activity, Check, ChevronDown, Copy, Eye, EyeOff, ExternalLink, GraduationCap, Info, MessageCircle, Send } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { buildTelegramUrl, buildEitaaUrl, buildRubikaUrl, siteContentSchema } from "@/lib/site-content";
 import { EitaaIcon, RubikaIcon } from "@/components/shared/CustomIcons";
+import { cn } from "@/lib/utils";
 import type { Resolver } from "react-hook-form";
 import { z } from "zod";
 
@@ -38,6 +39,107 @@ type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready" };
+
+/** پیش‌نمایش خوانا: لینک decode و از وسط کوتاه می‌شود تا دیوار %D8… دیده نشود. */
+function decodePreview(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
+function truncateMiddle(text: string, max = 96): string {
+  if (text.length <= max) return text;
+  const head = Math.ceil((max - 1) * 0.55);
+  const tail = max - 1 - head;
+  return `${text.slice(0, head)}…${text.slice(-tail)}`;
+}
+
+function CopyLinkButton({ url }: { url: string }) {
+  const [copied, setCopied] = React.useState(false);
+  async function onCopy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <Button type="button" variant="outline" size="sm" className="h-8 rounded-full" onClick={() => void onCopy()}>
+      {copied ? <Check className="size-3.5 text-success" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+      {copied ? "کپی شد" : "کپی لینک"}
+    </Button>
+  );
+}
+
+function LinkPreview({ url, testLabel }: { url: string; testLabel: string }) {
+  const decoded = decodePreview(url);
+  return (
+    <div className="rounded-xl border border-dashed bg-muted/30 px-3 py-2.5">
+      <p className="flex items-center gap-1.5 text-xs font-medium text-foreground/80">
+        <Eye className="size-3.5 text-primary-strong" aria-hidden />
+        پیش‌نمایش لینک
+      </p>
+      <p dir="ltr" title={decoded} className="mt-1.5 break-all text-left text-xs leading-6 text-muted-foreground">
+        {truncateMiddle(decoded)}
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <CopyLinkButton url={url} />
+        <Button asChild variant="outline" size="sm" className="h-8 rounded-full">
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            {testLabel} <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function SideLinkPreview({
+  title,
+  url,
+  statusTone,
+  emptyText,
+}: {
+  title: string;
+  url: string | null;
+  statusTone: "success" | "info";
+  emptyText: string;
+}) {
+  const decoded = url ? decodePreview(url) : null;
+  return (
+    <div className="rounded-xl border px-3 py-3 transition-colors hover:border-primary/30">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium">{title}</p>
+        {url ? (
+          <span
+            className={cn(
+              "inline-flex rounded-full px-2 py-0.5 text-xs",
+              statusTone === "info" ? "bg-info/10 text-info" : "bg-success/10 text-success",
+            )}
+          >
+            آماده
+          </span>
+        ) : null}
+      </div>
+      {url && decoded ? (
+        <>
+          <p dir="ltr" title={decoded} className="mt-1.5 break-all text-left text-xs leading-6 text-muted-foreground">
+            {truncateMiddle(decoded, 72)}
+          </p>
+          <div className="mt-2">
+            <CopyLinkButton url={url} />
+          </div>
+        </>
+      ) : (
+        <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{emptyText}</p>
+      )}
+    </div>
+  );
+}
 
 export function MessagingSettingsForm() {
   const [loadState, setLoadState] = React.useState<LoadState>({ status: "loading" });
@@ -178,7 +280,7 @@ export function MessagingSettingsForm() {
     return (
       <div className="grid gap-6 lg:grid-cols-[1.5fr_0.9fr]">
         <div className="flex flex-col gap-6">
-          <Card>
+          <Card className="admin-card">
             <CardHeader>
               <Skeleton className="h-5 w-32" />
               <Skeleton className="h-4 w-64 mt-2" />
@@ -189,7 +291,7 @@ export function MessagingSettingsForm() {
               <Skeleton className="h-20 w-full" />
             </CardContent>
           </Card>
-          <Card>
+          <Card className="admin-card">
             <CardHeader>
               <Skeleton className="h-5 w-32" />
               <Skeleton className="h-4 w-64 mt-2" />
@@ -210,7 +312,7 @@ export function MessagingSettingsForm() {
 
   if (loadState.status === "error") {
     return (
-      <Card>
+      <Card className="admin-card">
         <CardContent className="py-8 text-center">
           <p className="text-sm text-destructive leading-7">{loadState.message}</p>
           <Button variant="outline" className="mt-4" onClick={load}>
@@ -230,9 +332,9 @@ export function MessagingSettingsForm() {
       {/* Main column — forms */}
       <div className="flex flex-col gap-6">
         {/* WhatsApp */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle className="flex items-center gap-2 text-[15px]">
               <span className="flex size-7 items-center justify-center rounded-full bg-whatsapp text-white">
                 <MessageCircle className="size-4" aria-hidden />
               </span>
@@ -243,9 +345,13 @@ export function MessagingSettingsForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="rounded-md border bg-muted/50 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-              <p className="font-medium text-foreground">راهنما:</p>
-              <ul className="list-disc ps-4 mt-1 space-y-0.5">
+            <details className="group rounded-xl border border-dashed bg-muted/30 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+              <summary className="flex cursor-pointer select-none items-center gap-1.5 font-medium text-foreground/80 transition-colors hover:text-foreground">
+                <Info className="size-3.5 text-primary-strong" aria-hidden />
+                راهنما
+                <ChevronDown className="ms-auto size-3.5 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <ul className="mt-2 list-disc space-y-0.5 ps-4">
                 <li>
                   شماره را بدون صفر اول و بدون + وارد کنید. مثال:{" "}
                   <span dir="ltr" className="font-mono">
@@ -256,7 +362,7 @@ export function MessagingSettingsForm() {
                 <li>عدد فارسی هم پذیرفته می‌شود و خودکار به انگلیسی تبدیل می‌شود.</li>
                 <li>پیام پیش‌فرض همان متنی است که کاربر با کلیک روی دکمه در واتساپ می‌بیند.</li>
               </ul>
-            </div>
+            </details>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-0.5 relative">
@@ -264,7 +370,7 @@ export function MessagingSettingsForm() {
                   label="شماره واتساپ *"
                   id="msg-wa-number"
                   dir="ltr"
-                  className="text-start"
+                  className="text-left"
                   {...form.register("whatsappNumber")}
                   aria-invalid={!!form.formState.errors.whatsappNumber}
                 />
@@ -292,8 +398,8 @@ export function MessagingSettingsForm() {
             </div>
 
             {/* Advanced — API token */}
-            <details className="rounded-md border bg-muted/30 px-3 py-2.5">
-              <summary className="cursor-pointer text-xs font-medium select-none">
+            <details className="rounded-xl border bg-muted/30 px-3 py-2.5">
+              <summary className="cursor-pointer select-none text-xs font-medium text-foreground/85 transition-colors hover:text-foreground">
                 پیشرفته — توکن WhatsApp Business (اختیاری، فعلاً استفاده نمی‌شود)
               </summary>
               <div className="mt-3 flex flex-col gap-2">
@@ -307,7 +413,7 @@ export function MessagingSettingsForm() {
                   <Input
                     id="msg-wa-token"
                     dir="ltr"
-                    className="text-start font-mono text-xs"
+                    className="h-11 rounded-xl bg-card text-left font-mono text-xs"
                     type={showWaToken ? "text" : "password"}
                     placeholder="— خالی —"
                     autoComplete="off"
@@ -331,31 +437,15 @@ export function MessagingSettingsForm() {
             </details>
 
             {waPreview ? (
-              <div className="rounded-md border px-3 py-2.5">
-                <p className="text-xs text-muted-foreground">پیش‌نمایش لینک:</p>
-                <a
-                  href={waPreview}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  dir="ltr"
-                  className="mt-1 block break-all text-xs text-primary-strong underline underline-offset-2"
-                >
-                  {waPreview}
-                </a>
-                <Button asChild variant="outline" size="sm" className="mt-3">
-                  <a href={waPreview} target="_blank" rel="noopener noreferrer">
-                    تست در واتساپ <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
-                </Button>
-              </div>
+              <LinkPreview url={waPreview} testLabel="تست در واتساپ" />
             ) : null}
           </CardContent>
         </Card>
 
         {/* Telegram */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle className="flex items-center gap-2 text-[15px]">
               <span className="flex size-7 items-center justify-center rounded-full bg-telegram text-white">
                 <Send className="size-4" aria-hidden />
               </span>
@@ -364,9 +454,13 @@ export function MessagingSettingsForm() {
             <CardDescription className="leading-6">دکمه آبی فوتر و کارت — خالی بگذارید تا دکمه مخفی بماند</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="rounded-md border bg-muted/50 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-              <p className="font-medium text-foreground">راهنما:</p>
-              <ul className="list-disc ps-4 mt-1 space-y-0.5">
+            <details className="group rounded-xl border border-dashed bg-muted/30 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+              <summary className="flex cursor-pointer select-none items-center gap-1.5 font-medium text-foreground/80 transition-colors hover:text-foreground">
+                <Info className="size-3.5 text-primary-strong" aria-hidden />
+                راهنما
+                <ChevronDown className="ms-auto size-3.5 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <ul className="mt-2 list-disc space-y-0.5 ps-4">
                 <li>
                   فقط نام کاربری (username) — بدون لینک کامل. مثال:{" "}
                   <span dir="ltr" className="font-mono">
@@ -386,7 +480,7 @@ export function MessagingSettingsForm() {
                   به لینک اضافه می‌شود.
                 </li>
               </ul>
-            </div>
+            </details>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-0.5 relative">
@@ -394,7 +488,7 @@ export function MessagingSettingsForm() {
                   label="نام کاربری تلگرام"
                   id="msg-tg-username"
                   dir="ltr"
-                  className="text-start"
+                  className="text-left"
                   {...form.register("telegramUsername")}
                   aria-invalid={!!form.formState.errors.telegramUsername}
                 />
@@ -422,8 +516,8 @@ export function MessagingSettingsForm() {
             </div>
 
             {/* Bot token */}
-            <details className="rounded-md border bg-muted/30 px-3 py-2.5">
-              <summary className="cursor-pointer text-xs font-medium select-none">توکن ربات تلگرام — از @BotFather (اختیاری، رزرو)</summary>
+            <details className="rounded-xl border bg-muted/30 px-3 py-2.5">
+              <summary className="cursor-pointer select-none text-xs font-medium text-foreground/85 transition-colors hover:text-foreground">توکن ربات تلگرام — از @BotFather (اختیاری، رزرو)</summary>
               <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs leading-6 text-muted-foreground">
                   برای ارسال خودکار آینده (اطلاع‌رسانی لید جدید و ...). فعلاً فقط ذخیره می‌شود و هیچ درخواستی به api.telegram.org ارسال نمی‌شود. از @BotFather با دستور /newbot بگیرید.
@@ -435,7 +529,7 @@ export function MessagingSettingsForm() {
                   <Input
                     id="msg-tg-token"
                     dir="ltr"
-                    className="text-start font-mono text-xs"
+                    className="h-11 rounded-xl bg-card text-left font-mono text-xs"
                     type={showTgToken ? "text" : "password"}
                     placeholder="123456:ABC-..."
                     autoComplete="off"
@@ -459,25 +553,9 @@ export function MessagingSettingsForm() {
             </details>
 
             {tgPreview ? (
-              <div className="rounded-md border px-3 py-2.5">
-                <p className="text-xs text-muted-foreground">پیش‌نمایش لینک:</p>
-                <a
-                  href={tgPreview}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  dir="ltr"
-                  className="mt-1 block break-all text-xs text-primary-strong underline underline-offset-2"
-                >
-                  {tgPreview}
-                </a>
-                <Button asChild variant="outline" size="sm" className="mt-3">
-                  <a href={tgPreview} target="_blank" rel="noopener noreferrer">
-                    تست در تلگرام <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
-                </Button>
-              </div>
+              <LinkPreview url={tgPreview} testLabel="تست در تلگرام" />
             ) : (
-              <div className="rounded-md border border-dashed px-3 py-3 text-xs leading-6 text-muted-foreground">
+              <div className="rounded-xl border border-dashed px-3 py-3 text-xs leading-6 text-muted-foreground">
                 نام کاربری خالی است — دکمه تلگرام در فوتر و کارت دیجیتال نمایش داده نمی‌شود.
               </div>
             )}
@@ -485,10 +563,10 @@ export function MessagingSettingsForm() {
         </Card>
 
         {/* Eitaa */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex size-7 items-center justify-center rounded-full bg-[#E8434A] text-white">
+            <CardTitle className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-7 items-center justify-center rounded-full bg-eitaa text-white">
                 <EitaaIcon className="size-4" aria-hidden />
               </span>
               ایتا
@@ -496,9 +574,13 @@ export function MessagingSettingsForm() {
             <CardDescription className="leading-6">دکمه قرمز فوتر و کارت — خالی بگذارید تا دکمه مخفی بماند</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="rounded-md border bg-muted/50 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-              <p className="font-medium text-foreground">راهنما:</p>
-              <ul className="list-disc ps-4 mt-1 space-y-0.5">
+            <details className="group rounded-xl border border-dashed bg-muted/30 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+              <summary className="flex cursor-pointer select-none items-center gap-1.5 font-medium text-foreground/80 transition-colors hover:text-foreground">
+                <Info className="size-3.5 text-primary-strong" aria-hidden />
+                راهنما
+                <ChevronDown className="ms-auto size-3.5 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <ul className="mt-2 list-disc space-y-0.5 ps-4">
                 <li>
                   فقط نام کاربری (username) — بدون لینک کامل. مثال:{" "}
                   <span dir="ltr" className="font-mono">
@@ -514,7 +596,7 @@ export function MessagingSettingsForm() {
                   به لینک اضافه می‌شود.
                 </li>
               </ul>
-            </div>
+            </details>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-0.5 relative">
@@ -522,7 +604,7 @@ export function MessagingSettingsForm() {
                   label="نام کاربری ایتا"
                   id="msg-eitaa-username"
                   dir="ltr"
-                  className="text-start"
+                  className="text-left"
                   {...form.register("eitaaUsername")}
                   aria-invalid={!!form.formState.errors.eitaaUsername}
                 />
@@ -550,8 +632,8 @@ export function MessagingSettingsForm() {
             </div>
 
             {/* Bot token */}
-            <details className="rounded-md border bg-muted/30 px-3 py-2.5">
-              <summary className="cursor-pointer text-xs font-medium select-none">توکن ربات ایتا — اختیاری، رزرو</summary>
+            <details className="rounded-xl border bg-muted/30 px-3 py-2.5">
+              <summary className="cursor-pointer select-none text-xs font-medium text-foreground/85 transition-colors hover:text-foreground">توکن ربات ایتا — اختیاری، رزرو</summary>
               <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs leading-6 text-muted-foreground">
                   برای ارسال خودکار آینده. فعلاً فقط ذخیره می‌شود.
@@ -563,7 +645,7 @@ export function MessagingSettingsForm() {
                   <Input
                     id="msg-eitaa-token"
                     dir="ltr"
-                    className="text-start font-mono text-xs"
+                    className="h-11 rounded-xl bg-card text-left font-mono text-xs"
                     type={showEitaaToken ? "text" : "password"}
                     placeholder="— خالی —"
                     autoComplete="off"
@@ -587,25 +669,9 @@ export function MessagingSettingsForm() {
             </details>
 
             {eitaaPreview ? (
-              <div className="rounded-md border px-3 py-2.5">
-                <p className="text-xs text-muted-foreground">پیش‌نمایش لینک:</p>
-                <a
-                  href={eitaaPreview}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  dir="ltr"
-                  className="mt-1 block break-all text-xs text-primary-strong underline underline-offset-2"
-                >
-                  {eitaaPreview}
-                </a>
-                <Button asChild variant="outline" size="sm" className="mt-3">
-                  <a href={eitaaPreview} target="_blank" rel="noopener noreferrer">
-                    تست در ایتا <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
-                </Button>
-              </div>
+              <LinkPreview url={eitaaPreview} testLabel="تست در ایتا" />
             ) : (
-              <div className="rounded-md border border-dashed px-3 py-3 text-xs leading-6 text-muted-foreground">
+              <div className="rounded-xl border border-dashed px-3 py-3 text-xs leading-6 text-muted-foreground">
                 نام کاربری خالی است — دکمه ایتا در فوتر و کارت دیجیتال نمایش داده نمی‌شود.
               </div>
             )}
@@ -613,10 +679,10 @@ export function MessagingSettingsForm() {
         </Card>
 
         {/* Rubika */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <span className="flex size-7 items-center justify-center rounded-full bg-[#4A4A4A] text-white">
+            <CardTitle className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-7 items-center justify-center rounded-full bg-rubika text-white">
                 <RubikaIcon className="size-4" aria-hidden />
               </span>
               روبیکا
@@ -624,9 +690,13 @@ export function MessagingSettingsForm() {
             <CardDescription className="leading-6">دکمه خاکستری فوتر و کارت — خالی بگذارید تا دکمه مخفی بماند</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
-            <div className="rounded-md border bg-muted/50 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-              <p className="font-medium text-foreground">راهنما:</p>
-              <ul className="list-disc ps-4 mt-1 space-y-0.5">
+            <details className="group rounded-xl border border-dashed bg-muted/30 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+              <summary className="flex cursor-pointer select-none items-center gap-1.5 font-medium text-foreground/80 transition-colors hover:text-foreground">
+                <Info className="size-3.5 text-primary-strong" aria-hidden />
+                راهنما
+                <ChevronDown className="ms-auto size-3.5 transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <ul className="mt-2 list-disc space-y-0.5 ps-4">
                 <li>
                   فقط نام کاربری (username) — بدون لینک کامل. مثال:{" "}
                   <span dir="ltr" className="font-mono">
@@ -642,7 +712,7 @@ export function MessagingSettingsForm() {
                   به لینک اضافه می‌شود.
                 </li>
               </ul>
-            </div>
+            </details>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-0.5 relative">
@@ -650,7 +720,7 @@ export function MessagingSettingsForm() {
                   label="نام کاربری روبیکا"
                   id="msg-rubika-username"
                   dir="ltr"
-                  className="text-start"
+                  className="text-left"
                   {...form.register("rubikaUsername")}
                   aria-invalid={!!form.formState.errors.rubikaUsername}
                 />
@@ -678,8 +748,8 @@ export function MessagingSettingsForm() {
             </div>
 
             {/* Bot token */}
-            <details className="rounded-md border bg-muted/30 px-3 py-2.5">
-              <summary className="cursor-pointer text-xs font-medium select-none">توکن ربات روبیکا — اختیاری، رزرو</summary>
+            <details className="rounded-xl border bg-muted/30 px-3 py-2.5">
+              <summary className="cursor-pointer select-none text-xs font-medium text-foreground/85 transition-colors hover:text-foreground">توکن ربات روبیکا — اختیاری، رزرو</summary>
               <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs leading-6 text-muted-foreground">
                   برای ارسال خودکار آینده. فعلاً فقط ذخیره می‌شود.
@@ -691,7 +761,7 @@ export function MessagingSettingsForm() {
                   <Input
                     id="msg-rubika-token"
                     dir="ltr"
-                    className="text-start font-mono text-xs"
+                    className="h-11 rounded-xl bg-card text-left font-mono text-xs"
                     type={showRubikaToken ? "text" : "password"}
                     placeholder="— خالی —"
                     autoComplete="off"
@@ -715,46 +785,33 @@ export function MessagingSettingsForm() {
             </details>
 
             {rubikaPreview ? (
-              <div className="rounded-md border px-3 py-2.5">
-                <p className="text-xs text-muted-foreground">پیش‌نمایش لینک:</p>
-                <a
-                  href={rubikaPreview}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  dir="ltr"
-                  className="mt-1 block break-all text-xs text-primary-strong underline underline-offset-2"
-                >
-                  {rubikaPreview}
-                </a>
-                <Button asChild variant="outline" size="sm" className="mt-3">
-                  <a href={rubikaPreview} target="_blank" rel="noopener noreferrer">
-                    تست در روبیکا <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
-                </Button>
-              </div>
+              <LinkPreview url={rubikaPreview} testLabel="تست در روبیکا" />
             ) : (
-              <div className="rounded-md border border-dashed px-3 py-3 text-xs leading-6 text-muted-foreground">
+              <div className="rounded-xl border border-dashed px-3 py-3 text-xs leading-6 text-muted-foreground">
                 نام کاربری خالی است — دکمه روبیکا در فوتر و کارت دیجیتال نمایش داده نمی‌شود.
               </div>
             )}
           </CardContent>
         </Card>
 
-        {saveMessage ? (
-          <p
-            role="status"
-            className={`text-sm leading-6 ${saveMessage.kind === "success" ? "text-success" : "text-destructive"}`}
-          >
-            {saveMessage.text}
-          </p>
-        ) : null}
-
-        <div className="flex gap-3">
-          <Button type="submit" disabled={form.formState.isSubmitting} className="min-w-32">
-            {form.formState.isSubmitting ? "در حال ذخیره..." : "ذخیره تنظیمات"}
-          </Button>
-          <Button type="button" variant="outline" onClick={load} disabled={form.formState.isSubmitting}>
+        <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-2xl border bg-card/95 p-3 shadow-[0_16px_36px_-18px_rgb(23_53_43/0.45)] backdrop-blur">
+          {saveMessage ? (
+            <p
+              role="status"
+              className={`min-w-0 flex-1 text-sm leading-6 ${saveMessage.kind === "success" ? "text-success" : "text-destructive"}`}
+            >
+              {saveMessage.text}
+            </p>
+          ) : (
+            <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
+              تغییرات فقط با دکمه ذخیره اعمال می‌شود.
+            </p>
+          )}
+          <Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={load} disabled={form.formState.isSubmitting}>
             بازگردانی
+          </Button>
+          <Button type="submit" disabled={form.formState.isSubmitting} className="h-11 min-w-32 rounded-full px-6 shadow-md shadow-primary/25">
+            {form.formState.isSubmitting ? "در حال ذخیره..." : "ذخیره تنظیمات"}
           </Button>
         </div>
       </div>
@@ -762,152 +819,91 @@ export function MessagingSettingsForm() {
       {/* Side column — preview + health + docs (A2) */}
       <div className="flex flex-col gap-4 lg:sticky lg:top-20">
         {/* Live preview */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="text-sm">پیش‌نمایش زنده</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                <Eye className="size-4" aria-hidden />
+              </span>
+              پیش‌نمایش زنده
+            </CardTitle>
             <CardDescription className="leading-6">هم‌زمان با تایپ به‌روز می‌شود — نیازی به ذخیره نیست</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <div className="rounded-md border px-3 py-3">
-              <p className="text-xs font-medium">واتساپ</p>
-              {waPreview ? (
-                <>
-                  <a
-                    href={waPreview}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    dir="ltr"
-                    className="mt-1.5 block break-all text-xs text-primary-strong underline underline-offset-2"
-                  >
-                    {waPreview}
-                  </a>
-                  <span className="mt-2 inline-flex rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">
-                    آماده
-                  </span>
-                </>
-              ) : (
-                <p className="mt-1.5 text-xs text-muted-foreground">شماره را وارد کنید تا لینک ساخته شود.</p>
-              )}
-            </div>
-            <div className="rounded-md border px-3 py-3">
-              <p className="text-xs font-medium">تلگرام</p>
-              {tgPreview ? (
-                <>
-                  <a
-                    href={tgPreview}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    dir="ltr"
-                    className="mt-1.5 block break-all text-xs text-primary-strong underline underline-offset-2"
-                  >
-                    {tgPreview}
-                  </a>
-                  <span className="mt-2 inline-flex rounded-full bg-info/10 px-2 py-0.5 text-xs text-info">
-                    آماده
-                  </span>
-                </>
-              ) : (
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  نام کاربری خالی است — لینک تلگرام ساخته نمی‌شود و دکمه در سایت مخفی می‌ماند.
-                </p>
-              )}
-            </div>
-            <div className="rounded-md border px-3 py-3">
-              <p className="text-xs font-medium">ایتا</p>
-              {eitaaPreview ? (
-                <>
-                  <a
-                    href={eitaaPreview}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    dir="ltr"
-                    className="mt-1.5 block break-all text-xs text-primary-strong underline underline-offset-2"
-                  >
-                    {eitaaPreview}
-                  </a>
-                  <span className="mt-2 inline-flex rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">
-                    آماده
-                  </span>
-                </>
-              ) : (
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  نام کاربری خالی است — لینک ایتا ساخته نمی‌شود و دکمه در سایت مخفی می‌ماند.
-                </p>
-              )}
-            </div>
-            <div className="rounded-md border px-3 py-3">
-              <p className="text-xs font-medium">روبیکا</p>
-              {rubikaPreview ? (
-                <>
-                  <a
-                    href={rubikaPreview}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    dir="ltr"
-                    className="mt-1.5 block break-all text-xs text-primary-strong underline underline-offset-2"
-                  >
-                    {rubikaPreview}
-                  </a>
-                  <span className="mt-2 inline-flex rounded-full bg-success/10 px-2 py-0.5 text-xs text-success">
-                    آماده
-                  </span>
-                </>
-              ) : (
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  نام کاربری خالی است — لینک روبیکا ساخته نمی‌شود و دکمه در سایت مخفی می‌ماند.
-                </p>
-              )}
-            </div>
+            <SideLinkPreview title="واتساپ" url={waPreview} statusTone="success" emptyText="شماره را وارد کنید تا لینک ساخته شود." />
+            <SideLinkPreview title="تلگرام" url={tgPreview} statusTone="info" emptyText="نام کاربری خالی است — لینک تلگرام ساخته نمی‌شود و دکمه در سایت مخفی می‌ماند." />
+            <SideLinkPreview title="ایتا" url={eitaaPreview} statusTone="success" emptyText="نام کاربری خالی است — لینک ایتا ساخته نمی‌شود و دکمه در سایت مخفی می‌ماند." />
+            <SideLinkPreview title="روبیکا" url={rubikaPreview} statusTone="success" emptyText="نام کاربری خالی است — لینک روبیکا ساخته نمی‌شود و دکمه در سایت مخفی می‌ماند." />
           </CardContent>
         </Card>
 
         {/* Health checklist */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="text-sm">چک‌لیست سلامت</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                <Activity className="size-4" aria-hidden />
+              </span>
+              چک‌لیست سلامت
+            </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2 text-xs leading-6">
-            <div className="flex items-center gap-2">
-              <span
-                className={`size-2 rounded-full ${waValid ? "bg-success" : "bg-warning"}`}
-                aria-hidden
-              />
-              <span className={waValid ? "text-foreground" : "text-muted-foreground"}>
-                واتساپ: {waValid ? "معتبر" : "نیاز به بررسی"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={`size-2 rounded-full ${tgValid ? "bg-success" : "bg-warning"}`} aria-hidden />
-              <span className={tgValid ? "text-foreground" : "text-muted-foreground"}>
-                تلگرام: {tgValid ? (tgUsername?.trim() ? "معتبر" : "غیرفعال (مجاز)") : "نامعتبر"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={`size-2 rounded-full ${eitaaValid ? "bg-success" : "bg-warning"}`} aria-hidden />
-              <span className={eitaaValid ? "text-foreground" : "text-muted-foreground"}>
-                ایتا: {eitaaValid ? (eitaaUsername?.trim() ? "معتبر" : "غیرفعال (مجاز)") : "نامعتبر"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className={`size-2 rounded-full ${rubikaValid ? "bg-success" : "bg-warning"}`} aria-hidden />
-              <span className={rubikaValid ? "text-foreground" : "text-muted-foreground"}>
-                روبیکا: {rubikaValid ? (rubikaUsername?.trim() ? "معتبر" : "غیرفعال (مجاز)") : "نامعتبر"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span
-                className={`size-2 rounded-full ${waToken || tgBotToken || eitaaToken || rubikaToken ? "bg-info" : "bg-muted-foreground/40"}`}
-                aria-hidden
-              />
-              <span className="text-muted-foreground">توکن‌ها: {waToken || tgBotToken || eitaaToken || rubikaToken ? "ذخیره شده (رزرو)" : "خالی — نیازی نیست"}</span>
-            </div>
+          <CardContent>
+            <ul className="flex flex-wrap gap-1.5 text-xs" aria-label="وضعیت اتصال پیام‌رسان‌ها">
+              {[
+                { label: `واتساپ: ${waValid ? "معتبر" : "نیاز به بررسی"}`, tone: waValid ? "success" : "warning" },
+                {
+                  label: `تلگرام: ${tgValid ? (tgUsername?.trim() ? "معتبر" : "غیرفعال (مجاز)") : "نامعتبر"}`,
+                  tone: tgValid ? "success" : "warning",
+                },
+                {
+                  label: `ایتا: ${eitaaValid ? (eitaaUsername?.trim() ? "معتبر" : "غیرفعال (مجاز)") : "نامعتبر"}`,
+                  tone: eitaaValid ? "success" : "warning",
+                },
+                {
+                  label: `روبیکا: ${rubikaValid ? (rubikaUsername?.trim() ? "معتبر" : "غیرفعال (مجاز)") : "نامعتبر"}`,
+                  tone: rubikaValid ? "success" : "warning",
+                },
+                {
+                  label: `توکن‌ها: ${waToken || tgBotToken || eitaaToken || rubikaToken ? "ذخیره شده (رزرو)" : "خالی — نیازی نیست"}`,
+                  tone: waToken || tgBotToken || eitaaToken || rubikaToken ? "info" : "muted",
+                },
+              ].map((chip) => (
+                <li
+                  key={chip.label}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium",
+                    chip.tone === "success" && "border-success/30 bg-success/10 text-success",
+                    chip.tone === "warning" && "border-warning/40 bg-warning/10 text-warning",
+                    chip.tone === "info" && "border-info/30 bg-info/10 text-info",
+                    chip.tone === "muted" && "border-border bg-muted/50 text-muted-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      chip.tone === "success" && "bg-success",
+                      chip.tone === "warning" && "bg-warning",
+                      chip.tone === "info" && "bg-info",
+                      chip.tone === "muted" && "bg-muted-foreground/40",
+                    )}
+                    aria-hidden
+                  />
+                  {chip.label}
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
 
         {/* Education */}
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="text-sm">آموزش کوتاه</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                <GraduationCap className="size-4" aria-hidden />
+              </span>
+              آموزش کوتاه
+            </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4 text-xs leading-6 text-muted-foreground">
             <details>

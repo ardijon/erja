@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Plus, Trash2, GripVertical } from "lucide-react";
+import { GripVertical, MessageCircleQuestionMark, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FloatingField } from "@/components/admin/FloatingField";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { formatNumberFa, toPersianDigits } from "@/lib/format";
 
 type FaqItem = {
   id: string;
@@ -132,7 +134,7 @@ export function FaqManager() {
 
   if (loading) {
     return (
-      <Card>
+      <Card className="admin-card">
         <CardHeader>
           <Skeleton className="h-5 w-40" />
         </CardHeader>
@@ -147,11 +149,20 @@ export function FaqManager() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card className="admin-card">
         <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-sm">سوالات موجود ({items.length})</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]">
+            <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+              <MessageCircleQuestionMark className="size-4" aria-hidden />
+            </span>
+            سوالات موجود
+            <span className="tnum rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-strong">
+              {formatNumberFa(items.length)}
+            </span>
+          </CardTitle>
           <Button
             size="sm"
+            className="h-10 rounded-full px-4"
             onClick={() => {
               resetForm();
               setShowForm(true);
@@ -163,31 +174,33 @@ export function FaqManager() {
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           {items.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">
-              هنوز سوالی اضافه نشده است.
-            </p>
+            <EmptyState
+              className="rounded-2xl border-primary/25 bg-primary/[0.03]"
+              title="هنوز سوالی اضافه نشده است"
+              description="با دکمه «سوال جدید» اولین پرسش را اضافه کنید تا در صفحه اصلی نمایش داده شود."
+            />
           ) : (
             items.map((item) => (
               <div
                 key={item.id}
-                className="flex items-start gap-3 rounded-md border p-3 hover:bg-accent/50 transition-colors"
+                className="flex items-start gap-3 rounded-xl border p-3 transition-colors hover:border-primary/30 hover:bg-primary/[0.03]"
               >
                 <GripVertical className="size-4 mt-1 text-muted-foreground shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs bg-secondary text-secondary-foreground rounded px-1.5 py-0.5">
+                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-strong">
                       {item.category}
                     </span>
-                    <span className="text-xs text-muted-foreground">ترتیب: {item.order}</span>
+                    <span className="tnum text-xs text-muted-foreground">ترتیب: {toPersianDigits(item.order)}</span>
                   </div>
                   <p className="text-sm font-medium truncate">{item.question}</p>
                   <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{item.answer}</p>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <Button variant="ghost" size="icon" className="size-8" onClick={() => startEdit(item)}>
+                  <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label={`ویرایش سوال: ${item.question}`} title="ویرایش" onClick={() => startEdit(item)}>
                     <Pencil className="size-3.5" aria-hidden />
                   </Button>
-                  <Button variant="ghost" size="icon" className="size-8 text-destructive" onClick={() => handleDelete(item.id)}>
+                  <Button variant="ghost" size="icon" className="size-8 rounded-full text-destructive" aria-label={`حذف سوال: ${item.question}`} title="حذف" onClick={() => handleDelete(item.id)}>
                     <Trash2 className="size-3.5" aria-hidden />
                   </Button>
                 </div>
@@ -198,9 +211,12 @@ export function FaqManager() {
       </Card>
 
       {showForm && (
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
-            <CardTitle className="text-sm">
+            <CardTitle className="flex items-center gap-2 text-[15px]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                {editing ? <Pencil className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}
+              </span>
               {editing ? "ویرایش سوال" : "سوال جدید"}
             </CardTitle>
           </CardHeader>
@@ -228,7 +244,7 @@ export function FaqManager() {
                         onClick={() => setCategory(c)}
                         className={`text-xs px-2 py-0.5 rounded-full border transition-colors ${
                           category === c
-                            ? "bg-primary text-primary-foreground"
+                            ? "border-pine bg-pine text-pine-foreground dark:border-primary dark:bg-primary dark:text-primary-foreground"
                             : "bg-secondary text-secondary-foreground hover:bg-accent"
                         }`}
                       >
@@ -245,7 +261,7 @@ export function FaqManager() {
                   type="number"
                   inputMode="numeric"
                   dir="ltr"
-                  className="text-start"
+                  className="text-left"
                   value={order}
                   onChange={(e) => setOrder(Number(e.target.value))}
                 />
@@ -281,11 +297,11 @@ export function FaqManager() {
               </p>
             )}
 
-            <div className="flex gap-3">
-              <Button onClick={handleSave} disabled={saving} className="min-w-32">
+            <div className="flex flex-wrap gap-3">
+              <Button onClick={handleSave} disabled={saving} className="h-11 min-w-32 rounded-full px-6 shadow-md shadow-primary/25">
                 {saving ? "در حال ذخیره..." : editing ? "بروزرسانی" : "افزودن"}
               </Button>
-              <Button variant="outline" onClick={resetForm}>
+              <Button variant="outline" className="h-11 rounded-full px-5" onClick={resetForm}>
                 انصراف
               </Button>
             </div>

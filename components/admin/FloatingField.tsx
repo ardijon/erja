@@ -10,8 +10,15 @@ interface FloatingFieldProps extends React.InputHTMLAttributes<HTMLInputElement>
   ref?: React.Ref<HTMLInputElement>;
 }
 
+/**
+ * فیلد فرم ادمین — برچسب همیشه بالای فیلد است (نه شناور روی مقدار)،
+ * تا متن پرشده هیچ‌وقت زیر برچسب پنهان نشود. فیلدهای عددی/تلفن با
+ * dir="ltr" چپ‌چین می‌شوند.
+ */
 const baseClasses =
-  "flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+  "flex w-full rounded-xl border border-input bg-card px-3.5 py-2 text-sm text-foreground shadow-[inset_0_1px_2px_rgb(23_53_43/0.04)] transition-colors placeholder:text-muted-foreground/70 hover:border-primary/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive/60";
+
+const labelClasses = "text-xs font-medium text-foreground/75";
 
 export function FloatingField({ label, className, as = "input", textareaRows, id, ref, ...props }: FloatingFieldProps) {
   const generatedId = React.useId();
@@ -27,35 +34,39 @@ export function FloatingField({ label, className, as = "input", textareaRows, id
     [ref],
   );
 
+  const ltrAlign = props.dir === "ltr" ? "text-left tnum" : undefined;
+
   if (as === "textarea") {
+    const textareaProps = Object.fromEntries(
+      Object.entries(props).filter(([key]) => key !== "type"),
+    ) as React.TextareaHTMLAttributes<HTMLTextAreaElement>;
     return (
-      <div className="ff-ctl relative">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={inputId} className={labelClasses}>
+          {label}
+        </label>
         <textarea
           ref={mergedTextareaRef}
           id={inputId}
           rows={textareaRows}
-          placeholder=" "
-          className={cn(baseClasses, "peer min-h-20 h-auto pt-5 pb-1", className)}
+          className={cn(baseClasses, "min-h-24 resize-y leading-7", className, ltrAlign)}
+          {...textareaProps}
         />
-        <label htmlFor={inputId} className="ff-lbl">
-          {label}
-        </label>
       </div>
     );
   }
 
   return (
-    <div className="ff-ctl relative">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={inputId} className={labelClasses}>
+        {label}
+      </label>
       <input
         ref={ref}
         id={inputId}
-        placeholder=" "
-        className={cn(baseClasses, "peer h-10", className)}
+        className={cn(baseClasses, "h-11", className, ltrAlign)}
         {...props}
       />
-      <label htmlFor={inputId} className="ff-lbl">
-        {label}
-      </label>
     </div>
   );
 }

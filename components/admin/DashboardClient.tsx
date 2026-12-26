@@ -3,7 +3,26 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileCheck2, FileText, Pencil, Trash2, X, ArrowRight } from "lucide-react";
+import {
+  ArrowRight,
+  FileCheck2,
+  FileText,
+  Inbox,
+  LayoutDashboard,
+  LayoutTemplate,
+  LogOut,
+  MessagesSquare,
+  Pencil,
+  PlugZap,
+  RefreshCw,
+  Share2,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+
+import { SealMark } from "@/components/shared/SealMark";
 
 import { Star } from "lucide-react";
 
@@ -147,6 +166,8 @@ function statusClasses(status: LeadStatus): string {
       return "border-primary/30 bg-primary/10 text-primary-strong";
     case "lost":
       return "border-border bg-muted/60 text-muted-foreground line-through decoration-muted-foreground/40";
+    case "new":
+      return "border-warning/40 bg-warning/10 text-warning";
     default:
       return "border-border bg-muted text-foreground";
   }
@@ -559,7 +580,12 @@ export function DashboardClient() {
           <Skeleton className="h-6 w-32" />
           <Skeleton className="h-9 w-20" />
         </div>
-        <Card>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+        <Card className="admin-card">
           <CardHeader>
             <Skeleton className="h-5 w-32" />
           </CardHeader>
@@ -569,7 +595,7 @@ export function DashboardClient() {
             <Skeleton className="h-10 w-full" />
           </CardContent>
         </Card>
-        <Card>
+        <Card className="admin-card">
           <CardHeader>
             <Skeleton className="h-5 w-24" />
           </CardHeader>
@@ -592,7 +618,7 @@ export function DashboardClient() {
             خروج
           </Button>
         </div>
-        <Card>
+        <Card className="admin-card">
           <CardContent className="py-8 text-center">
             <p className="text-sm text-destructive leading-7">{state.message}</p>
             <Button variant="outline" className="mt-4" onClick={fetchData}>
@@ -606,41 +632,86 @@ export function DashboardClient() {
 
   const { referrers } = state;
 
+  const referredLeads = state.referralShare?.referred ?? leads.filter((l) => l.referrerId).length;
+  const referralPercent =
+    state.referralShare?.percent ?? (leads.length > 0 ? Math.round((referredLeads / leads.length) * 100) : 0);
+  const summaryStats = [
+    {
+      label: "سرنخ جدید",
+      value: formatNumberFa(counts.new ?? 0),
+      caption: "هنوز تماسی گرفته نشده",
+      icon: UserPlus,
+      pine: true,
+    },
+    {
+      label: "کل سرنخ‌ها",
+      value: formatNumberFa(leads.length),
+      caption: "همه درخواست‌های مشاوره",
+      icon: Users,
+      pine: false,
+    },
+    {
+      label: "سهم معرفی",
+      value: `${toPersianDigits(referralPercent)}٪`,
+      caption: `${formatNumberFa(referredLeads)} از ${formatNumberFa(leads.length)} درخواست با معرف`,
+      icon: Share2,
+      pine: false,
+    },
+    {
+      label: "بیمه‌نامه صادرشده",
+      value: formatNumberFa(counts.converted ?? 0),
+      caption:
+        leads.length > 0
+          ? `${toPersianDigits(Math.round(((counts.converted ?? 0) / leads.length) * 100))}٪ از کل سرنخ‌ها`
+          : "هنوز سرنخی ثبت نشده",
+      icon: FileCheck2,
+      pine: false,
+    },
+  ];
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" asChild className="px-2">
-            <Link href="/" aria-label="بازگشت به صفحه اصلی" title="بازگشت به صفحه اصلی">
-              <ArrowRight className="size-4" aria-hidden />
-              <span className="hidden sm:inline">صفحه اصلی</span>
-            </Link>
-          </Button>
-          <h1 className="text-lg font-bold">داشبورد</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-pine shadow-sm">
+            <SealMark className="size-7" />
+          </span>
+          <div className="flex flex-col">
+            <h1 className="text-lg font-bold leading-6">داشبورد</h1>
+            <Button variant="ghost" size="sm" asChild className="h-auto justify-start px-0 py-0 text-xs text-muted-foreground hover:bg-transparent hover:text-primary-strong">
+              <Link href="/" aria-label="بازگشت به صفحه اصلی" title="بازگشت به صفحه اصلی">
+                <ArrowRight className="size-3.5" aria-hidden />
+                بازگشت به صفحه اصلی
+              </Link>
+            </Button>
+          </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={fetchData}>
+          <Button variant="outline" size="sm" className="rounded-full" onClick={fetchData}>
+            <RefreshCw className="size-4" aria-hidden />
             بروزرسانی
           </Button>
-          <Button variant="ghost" size="sm" onClick={onLogout} disabled={logoutLoading}>
+          <Button variant="outline" size="sm" className="rounded-full" onClick={onLogout} disabled={logoutLoading}>
+            <LogOut className="size-4" aria-hidden />
             {logoutLoading ? "در حال خروج..." : "خروج"}
           </Button>
         </div>
       </div>
 
-      <div className="flex gap-2 border-b pb-2" role="tablist" aria-label="بخش‌های داشبورد">
+      <div className="flex gap-1 overflow-x-auto rounded-full border bg-muted/60 p-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="بخش‌های داشبورد">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "overview"}
           onClick={() => router.replace("/admin/dashboard")}
           className={cn(
-            "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             tab === "overview"
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-accent",
+              ? "bg-pine text-pine-foreground shadow-sm dark:bg-primary dark:text-primary-foreground"
+              : "text-muted-foreground hover:bg-card hover:text-foreground",
           )}
         >
+          <LayoutDashboard className={cn("size-4", tab === "overview" && "text-primary dark:text-primary-foreground")} aria-hidden />
           مرور
         </button>
         <button
@@ -649,12 +720,13 @@ export function DashboardClient() {
           aria-selected={tab === "content"}
           onClick={() => router.replace("/admin/dashboard?tab=content")}
           className={cn(
-            "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             tab === "content"
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-accent",
+              ? "bg-pine text-pine-foreground shadow-sm dark:bg-primary dark:text-primary-foreground"
+              : "text-muted-foreground hover:bg-card hover:text-foreground",
           )}
         >
+          <LayoutTemplate className={cn("size-4", tab === "content" && "text-primary dark:text-primary-foreground")} aria-hidden />
           محتوای صفحه اصلی
         </button>
         <button
@@ -663,25 +735,84 @@ export function DashboardClient() {
           aria-selected={tab === "settings"}
           onClick={() => router.replace("/admin/settings")}
           className={cn(
-            "rounded-md px-4 py-2 text-sm font-medium transition-colors",
+            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             tab === "settings"
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-accent",
+              ? "bg-pine text-pine-foreground shadow-sm dark:bg-primary dark:text-primary-foreground"
+              : "text-muted-foreground hover:bg-card hover:text-foreground",
           )}
         >
+          <PlugZap className={cn("size-4", tab === "settings" && "text-primary dark:text-primary-foreground")} aria-hidden />
           تنظیمات اتصال
         </button>
       </div>
 
       {tab === "overview" ? (
         <>
-          <Card>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="خلاصه وضعیت">
+            {summaryStats.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <div
+                  key={stat.label}
+                  className={cn(
+                    "admin-card relative overflow-hidden border p-4",
+                    stat.pine ? "border-pine bg-pine text-pine-foreground dark:border-primary/30" : "bg-card text-card-foreground",
+                  )}
+                >
+                  {stat.pine ? (
+                    <SealMark className="pointer-events-none absolute -end-6 -top-6 size-24 opacity-[0.09]" />
+                  ) : null}
+                  <div className="relative flex items-center justify-between gap-2">
+                    <p className={cn("text-xs font-medium", stat.pine ? "text-pine-foreground/75" : "text-muted-foreground")}>
+                      {stat.label}
+                    </p>
+                    <span
+                      className={cn(
+                        "flex size-8 shrink-0 items-center justify-center rounded-full",
+                        stat.pine ? "bg-pine-foreground/10 text-primary" : "bg-primary/10 text-primary-strong",
+                      )}
+                    >
+                      <Icon className="size-4" aria-hidden />
+                    </span>
+                  </div>
+                  <p className={cn("tnum relative mt-2 text-3xl font-bold leading-9", !stat.pine && "text-pine dark:text-pine-foreground")}>
+                    {stat.value}
+                  </p>
+                  <p className={cn("relative mt-1 text-xs leading-5", stat.pine ? "text-pine-foreground/70" : "text-muted-foreground")}>
+                    {stat.caption}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          <Card className="admin-card">
             <CardHeader className="gap-3">
-              <CardTitle className="text-sm">معرفی به دوستان</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-[15px]">
+                <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                  <Share2 className="size-4" aria-hidden />
+                </span>
+                معرفی به دوستان
+              </CardTitle>
+              <ol className="grid gap-2 sm:grid-cols-3" aria-label="مراحل معرفی به دوستان">
+                {[
+                  "لینک معرفی بیمه‌شده را بسازید",
+                  "پیام آماده را برایش بفرستید",
+                  "او فقط همان متن را برای دوستش فوروارد می‌کند",
+                ].map((step, i) => (
+                  <li
+                    key={step}
+                    className="flex items-center gap-2.5 rounded-xl border bg-muted/40 px-3 py-2.5 text-xs leading-6"
+                  >
+                    <span className="tnum flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                      {toPersianDigits(i + 1)}
+                    </span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
               <p className="text-xs leading-6 text-muted-foreground">
-                ۱) لینک معرفی بیمه‌شده را بسازید. ۲) پیام آماده را برایش بفرستید. ۳) او فقط
-                همان متن را برای دوستش فوروارد می‌کند. لینک منقضی نمی‌شود؛ اگر دوست تا ۳۰ روز
-                بعد از باز کردن لینک درخواست مشاوره بدهد، با نام همین معرف ثبت می‌شود.
+                لینک منقضی نمی‌شود؛ اگر دوست تا ۳۰ روز بعد از باز کردن لینک درخواست مشاوره بدهد، با نام همین معرف ثبت می‌شود.
               </p>
               <form
                 onSubmit={onCreateReferrer}
@@ -693,7 +824,7 @@ export function DashboardClient() {
                   onChange={(e) => setNewReferrerName(e.target.value)}
                   placeholder="نام بیمه‌شده"
                   aria-label="نام بیمه‌شده"
-                  className="h-9"
+                  className="h-11 rounded-xl bg-card"
                   maxLength={80}
                   disabled={newReferrerBusy}
                 />
@@ -703,7 +834,8 @@ export function DashboardClient() {
                   placeholder="شماره موبایل او (برای ارسال واتساپ)"
                   aria-label="شماره موبایل بیمه‌شده"
                   inputMode="tel"
-                  className="h-9"
+                  dir="ltr"
+                  className="h-11 rounded-xl bg-card text-left tnum"
                   maxLength={30}
                   disabled={newReferrerBusy}
                 />
@@ -711,7 +843,7 @@ export function DashboardClient() {
                   type="submit"
                   size="sm"
                   disabled={newReferrerBusy || !newReferrerName.trim()}
-                  className="h-9 shrink-0"
+                  className="h-11 shrink-0 rounded-full px-5"
                 >
                   {newReferrerBusy ? "در حال ساخت..." : "ساخت لینک معرفی"}
                 </Button>
@@ -727,7 +859,7 @@ export function DashboardClient() {
                 </p>
               ) : null}
               {state.referralShare && state.referralShare.total > 0 ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="inline-flex w-fit items-center gap-1.5 rounded-full border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
                   سهم معرفی از کل درخواست‌های مشاوره:{" "}
                   <span className="font-medium text-foreground">
                     {toPersianDigits(state.referralShare.percent)}٪
@@ -737,7 +869,7 @@ export function DashboardClient() {
                 </p>
               ) : null}
               {state.rating ? (
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <p className="inline-flex w-fit items-center gap-1.5 rounded-full border bg-muted/50 px-3 py-1.5 text-xs text-muted-foreground">
                   <Star
                     className={state.rating.isReal ? "size-3.5 fill-warning text-warning" : "size-3.5"}
                     aria-hidden
@@ -750,14 +882,14 @@ export function DashboardClient() {
               ) : null}
 
               {state.referralRequests.length > 0 ? (
-                <div className="flex flex-col gap-2 rounded-lg border p-3">
+                <div className="flex flex-col gap-2 rounded-xl border p-3">
                   <p className="text-xs font-medium">
                     درخواست لینک معرفی از بیمه‌شده‌ها ({formatNumberFa(state.referralRequests.length)})
                   </p>
                   {state.referralRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-2 transition-colors hover:border-primary/30"
                     >
                       <div className="flex flex-col">
                         <span className="text-sm font-medium">{req.name}</span>
@@ -771,7 +903,7 @@ export function DashboardClient() {
                       <div className="flex gap-2">
                         <Button
                           size="sm"
-                          className="h-8"
+                          className="h-8 rounded-full px-3.5"
                           disabled={actionBusy}
                           onClick={() => void onReviewReferralRequest(req, "approve")}
                         >
@@ -780,7 +912,7 @@ export function DashboardClient() {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8"
+                          className="h-8 rounded-full px-3.5"
                           disabled={actionBusy}
                           onClick={() => void onReviewReferralRequest(req, "reject")}
                         >
@@ -793,14 +925,14 @@ export function DashboardClient() {
               ) : null}
 
               {state.highRatings.filter((r) => !dismissedHighRatings.includes(r.id)).length > 0 ? (
-                <div className="flex flex-col gap-2 rounded-lg border bg-success/5 p-3">
+                <div className="flex flex-col gap-2 rounded-xl border bg-success/5 p-3">
                   <p className="text-xs font-medium">رضایت بالا — لحظه مناسب پیشنهاد معرفی</p>
                   {state.highRatings
                     .filter((r) => !dismissedHighRatings.includes(r.id))
                     .map((r) => (
                       <div
                         key={r.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 transition-colors hover:border-success/40"
                       >
                         <span className="text-sm">
                           {r.referrer.displayName} امتیاز {toPersianDigits(r.rating ?? 0)} داده است
@@ -808,7 +940,7 @@ export function DashboardClient() {
                         <div className="flex gap-2">
                           <Button
                             size="sm"
-                            className="h-8"
+                            className="h-8 rounded-full px-3.5"
                             onClick={() => showReferralMessage(r.referrer)}
                           >
                             ارسال پیام معرفی
@@ -816,7 +948,7 @@ export function DashboardClient() {
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8"
+                            className="h-8 rounded-full px-3.5"
                             onClick={() =>
                               setDismissedHighRatings((prev) => [...prev, r.id])
                             }
@@ -843,24 +975,25 @@ export function DashboardClient() {
               {referrers.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
+                    className="rounded-2xl border-primary/25 bg-primary/[0.03]"
                     title="هنوز لینک معرفی ساخته نشده"
                     description="نام و شماره بیمه‌شده راضی را بالا وارد کنید تا لینک معرفی و پیام آماده‌اش ساخته شود."
                   />
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <Table>
+                <div className="overflow-x-auto rounded-b-2xl [&>div]:rounded-none [&>div]:border-0">
+                  <Table className="min-w-[600px]">
                     <TableHeader>
-                      <TableRow>
-                        <TableHead>بیمه‌شده معرف</TableHead>
-                        <TableHead>نتیجه معرفی‌های او</TableHead>
-                        <TableHead>عملیات</TableHead>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead className="sticky start-0 z-10 bg-secondary text-xs shadow-[-12px_0_12px_-12px_rgb(23_53_43/0.35)]">بیمه‌شده معرف</TableHead>
+                        <TableHead className="text-xs">نتیجه معرفی‌های او</TableHead>
+                        <TableHead className="text-xs">عملیات</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {sortedReferrers.map((r) => (
-                        <TableRow key={r.id}>
-                          <TableCell className="font-medium">
+                        <TableRow className="hover:bg-primary/[0.04]" key={r.id}>
+                          <TableCell className="sticky start-0 z-10 bg-card font-medium shadow-[-12px_0_12px_-12px_rgb(23_53_43/0.35)]">
                             {r.displayName}
                             {r.phone ? (
                               <span dir="ltr" className="block text-xs font-normal text-muted-foreground tnum">
@@ -881,7 +1014,7 @@ export function DashboardClient() {
                             <div className="flex flex-wrap items-center gap-1">
                               <Button
                                 size="sm"
-                                className="h-8"
+                                className="h-8 rounded-full px-3.5"
                                 onClick={() => showReferralMessage(r)}
                               >
                                 ارسال پیام آماده
@@ -889,7 +1022,7 @@ export function DashboardClient() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8"
+                                className="h-8 rounded-full px-3.5"
                                 disabled={actionBusy}
                                 onClick={() => void onCreateRatingRequest(r)}
                               >
@@ -898,7 +1031,7 @@ export function DashboardClient() {
                               <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8"
+                                className="h-8 rounded-full px-3.5"
                                 onClick={() => {
                                   const url = referralUrlOf(r.code);
                                   setReadyMessages([
@@ -921,7 +1054,7 @@ export function DashboardClient() {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="h-8 px-2 text-destructive"
+                                className="h-8 rounded-full px-2.5 text-destructive"
                                 aria-label={`حذف لینک معرفی ${r.displayName}`}
                                 onClick={() => setDeletingReferrer(r)}
                               >
@@ -939,9 +1072,17 @@ export function DashboardClient() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="admin-card">
             <CardHeader className="gap-3">
-              <CardTitle className="text-sm">سرنخ‌ها</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-[15px]">
+                <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                  <Inbox className="size-4" aria-hidden />
+                </span>
+                سرنخ‌ها
+                <span className="tnum rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary-strong">
+                  {formatNumberFa(leads.length)}
+                </span>
+              </CardTitle>
               <div className="flex flex-wrap items-center gap-2" role="group" aria-label="فیلتر وضعیت و جستجو">
                 <button
                   type="button"
@@ -950,7 +1091,7 @@ export function DashboardClient() {
                   className={cn(
                     "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                     statusFilter === "all"
-                      ? "border-foreground bg-foreground text-background"
+                      ? "border-pine bg-pine text-pine-foreground shadow-sm dark:border-primary dark:bg-primary dark:text-primary-foreground"
                       : "border-border bg-background text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -966,7 +1107,7 @@ export function DashboardClient() {
                     className={cn(
                       "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
                       statusFilter === s
-                        ? "border-foreground bg-foreground text-background"
+                        ? "border-pine bg-pine text-pine-foreground shadow-sm dark:border-primary dark:bg-primary dark:text-primary-foreground"
                         : "border-border bg-background text-muted-foreground hover:text-foreground",
                     )}
                   >
@@ -978,7 +1119,7 @@ export function DashboardClient() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="جستجو…"
                   aria-label="جستجوی سرنخ"
-                  className="ms-auto h-9 w-full sm:w-52"
+                  className="ms-auto h-10 w-full rounded-full bg-card px-4 sm:w-52"
                 />
               </div>
             </CardHeader>
@@ -986,6 +1127,7 @@ export function DashboardClient() {
               {filteredLeads.length === 0 ? (
                 <div className="p-4">
                   <EmptyState
+                    className="rounded-2xl border-primary/25 bg-primary/[0.03]"
                     title={query || statusFilter !== "all" ? "موردی مطابق فیلتر یافت نشد" : "هنوز سرنخی ثبت نشده"}
                     description={
                       query || statusFilter !== "all"
@@ -996,17 +1138,17 @@ export function DashboardClient() {
                 </div>
               ) : (
                 <>
-                  <div className="overflow-x-auto">
-                    <Table>
+                  <div className="overflow-x-auto rounded-b-2xl [&>div]:rounded-none [&>div]:border-0">
+                    <Table className="min-w-[760px]">
                       <TableHeader>
-                        <TableRow>
-                          <TableHead>نام</TableHead>
-                          <TableHead>تلفن</TableHead>
-                          <TableHead>منبع</TableHead>
-                          <TableHead>برآورد</TableHead>
-                          <TableHead>وضعیت</TableHead>
-                          <TableHead>تاریخ</TableHead>
-                          <TableHead>عملیات</TableHead>
+                        <TableRow className="hover:bg-transparent">
+                          <TableHead className="sticky start-0 z-10 bg-secondary text-xs shadow-[-12px_0_12px_-12px_rgb(23_53_43/0.35)]">نام</TableHead>
+                          <TableHead className="text-xs">تلفن</TableHead>
+                          <TableHead className="text-xs">منبع</TableHead>
+                          <TableHead className="text-xs">برآورد</TableHead>
+                          <TableHead className="text-xs">وضعیت</TableHead>
+                          <TableHead className="text-xs">تاریخ</TableHead>
+                          <TableHead className="text-xs">عملیات</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -1014,8 +1156,8 @@ export function DashboardClient() {
                           const st = normalizeStatus(l.status);
                           const stale = isStale(l.createdAt, st);
                           return (
-                            <TableRow key={l.id}>
-                              <TableCell className="font-medium whitespace-nowrap">
+                            <TableRow className="hover:bg-primary/[0.04]" key={l.id}>
+                              <TableCell className="sticky start-0 z-10 whitespace-nowrap bg-card font-medium shadow-[-12px_0_12px_-12px_rgb(23_53_43/0.35)]">
                                 <span className="inline-flex items-center gap-1.5">
                                   {stale ? (
                                     <span
@@ -1027,7 +1169,7 @@ export function DashboardClient() {
                                   {l.name}
                                 </span>
                               </TableCell>
-                              <TableCell dir="ltr" className="whitespace-nowrap text-start tnum">
+                              <TableCell dir="ltr" className="whitespace-nowrap text-left tnum">
                                 {toPersianDigits(l.phone)}
                               </TableCell>
                               <TableCell className="whitespace-nowrap">
@@ -1075,7 +1217,7 @@ export function DashboardClient() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="px-2"
+                                    className="rounded-full px-2"
                                     aria-label={`ویرایش سرنخ ${l.name}`}
                                     title="ویرایش"
                                     onClick={() => setEditing({ lead: l, initialStatus: st })}
@@ -1085,7 +1227,7 @@ export function DashboardClient() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="px-2 text-success"
+                                    className="rounded-full px-2 text-success"
                                     aria-label={`تبدیل به بیمه‌نامه: ${l.name}`}
                                     title="تبدیل به بیمه‌نامه"
                                     disabled={st === "converted"}
@@ -1098,7 +1240,7 @@ export function DashboardClient() {
                                       asChild
                                       variant="ghost"
                                       size="sm"
-                                      className="px-2"
+                                      className="rounded-full px-2"
                                       aria-label={`گزارش شکاف پوشش ${l.name}`}
                                       title="گزارش شکاف پوشش"
                                     >
@@ -1110,7 +1252,7 @@ export function DashboardClient() {
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="px-2 text-destructive"
+                                    className="rounded-full px-2 text-destructive"
                                     aria-label={`حذف سرنخ ${l.name}`}
                                     title="حذف"
                                     onClick={() => setDeletingLead(l)}
@@ -1127,7 +1269,7 @@ export function DashboardClient() {
                   </div>
                   {remaining > 0 ? (
                     <div className="border-t p-3 text-center">
-                      <Button variant="outline" size="sm" onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}>
+                      <Button variant="outline" size="sm" className="h-10 rounded-full px-5" onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}>
                         نمایش {formatNumberFa(Math.min(remaining, PAGE_SIZE))} بیشتر
                         <span className="text-muted-foreground"> ({formatNumberFa(remaining)} باقی‌مانده)</span>
                       </Button>
@@ -1147,9 +1289,14 @@ export function DashboardClient() {
             );
             if (inactive.length === 0) return null;
             return (
-              <Card>
+              <Card className="admin-card">
                 <CardHeader>
-                  <CardTitle className="text-sm">فرصت گفت‌وگوی دوباره با معرف‌ها</CardTitle>
+                  <CardTitle className="flex items-center gap-2 text-[15px]">
+                    <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+                      <MessagesSquare className="size-4" aria-hidden />
+                    </span>
+                    فرصت گفت‌وگوی دوباره با معرف‌ها
+                  </CardTitle>
                   <p className="text-xs leading-5 text-muted-foreground">
                     مدتی است از این معرف‌ها درخواست تازه‌ای نیامده؛ یک پیام ملایم و بدون آمار می‌تواند گفت‌وگو را دوباره باز کند.
                   </p>
@@ -1158,7 +1305,7 @@ export function DashboardClient() {
                   {inactive.map((r) => (
                     <div
                       key={r.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-2 transition-colors hover:border-primary/30"
                     >
                       <div className="flex flex-col">
                         <span className="text-sm font-medium">{r.displayName}</span>
@@ -1172,7 +1319,7 @@ export function DashboardClient() {
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-8"
+                        className="h-8 rounded-full px-3.5"
                         onClick={() => {
                           const url = referralUrlOf(r.code);
                           setReadyMessages([
@@ -1221,7 +1368,7 @@ export function DashboardClient() {
 
       {deletingLead ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-pine/55 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-label="تایید حذف سرنخ"
@@ -1229,7 +1376,7 @@ export function DashboardClient() {
             if (e.target === e.currentTarget && !actionBusy) setDeletingLead(null);
           }}
         >
-          <Card className="w-full max-w-sm">
+          <Card className="admin-card w-full max-w-sm">
             <CardContent className="flex flex-col gap-4 p-6">
               <p className="text-sm leading-7">
                 سرنخ «{deletingLead.name}» برای همیشه حذف شود؟ این عمل قابل بازگشت نیست.
@@ -1238,13 +1385,13 @@ export function DashboardClient() {
               <div className="flex gap-3">
                 <Button
                   variant="destructive"
-                  className="flex-1"
+                  className="h-11 flex-1 rounded-full"
                   onClick={() => void onDeleteConfirmed()}
                   disabled={actionBusy}
                 >
                   {actionBusy ? "در حال حذف..." : "حذف کن"}
                 </Button>
-                <Button variant="outline" className="flex-1" onClick={() => setDeletingLead(null)} disabled={actionBusy}>
+                <Button variant="outline" className="h-11 flex-1 rounded-full" onClick={() => setDeletingLead(null)} disabled={actionBusy}>
                   انصراف
                 </Button>
               </div>
@@ -1255,7 +1402,7 @@ export function DashboardClient() {
 
       {deletingReferrer ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-pine/55 backdrop-blur-[2px] p-4"
           role="dialog"
           aria-modal="true"
           aria-label="تایید حذف لینک معرفی"
@@ -1263,7 +1410,7 @@ export function DashboardClient() {
             if (e.target === e.currentTarget && !actionBusy) setDeletingReferrer(null);
           }}
         >
-          <Card className="w-full max-w-sm">
+          <Card className="admin-card w-full max-w-sm">
             <CardContent className="flex flex-col gap-4 p-6">
               <p className="text-sm leading-7">
                 لینک معرفی «{deletingReferrer.displayName}» حذف شود؟ لینک او غیرفعال می‌شود؛ درخواست‌های قبلی‌اش می‌مانند ولی
@@ -1273,13 +1420,13 @@ export function DashboardClient() {
               <div className="flex gap-3">
                 <Button
                   variant="destructive"
-                  className="flex-1"
+                  className="h-11 flex-1 rounded-full"
                   onClick={() => void onDeleteReferrerConfirmed()}
                   disabled={actionBusy}
                 >
                   {actionBusy ? "در حال حذف..." : "حذف کن"}
                 </Button>
-                <Button variant="outline" className="flex-1" onClick={() => setDeletingReferrer(null)} disabled={actionBusy}>
+                <Button variant="outline" className="h-11 flex-1 rounded-full" onClick={() => setDeletingReferrer(null)} disabled={actionBusy}>
                   انصراف
                 </Button>
               </div>
@@ -1356,7 +1503,7 @@ function EditLeadDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-foreground/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-pine/55 backdrop-blur-[2px] p-4"
       role="dialog"
       aria-modal="true"
       aria-label="ویرایش سرنخ"
@@ -1364,28 +1511,33 @@ function EditLeadDialog({
         if (e.target === e.currentTarget && !busy) onClose();
       }}
     >
-      <Card className="my-auto w-full max-w-lg">
+      <Card className="admin-card my-auto w-full max-w-lg">
         <CardContent className="relative flex flex-col gap-4 p-6">
           <button
             type="button"
             onClick={onClose}
             aria-label="بستن"
-            className="absolute end-4 top-4 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="absolute end-4 top-4 rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground"
             disabled={busy}
           >
             <X className="size-4" aria-hidden />
           </button>
 
-          <p className="text-sm font-bold">ویرایش سرنخ</p>
+          <p className="flex items-center gap-2 text-[15px] font-bold">
+            <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+              <Pencil className="size-4" aria-hidden />
+            </span>
+            ویرایش سرنخ
+          </p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-name" className="text-xs font-medium">نام و نام خانوادگی *</label>
-              <Input id="edit-lead-name" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
+              <Input className="h-11 rounded-xl bg-card" id="edit-lead-name" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-phone" className="text-xs font-medium">شماره تماس *</label>
-              <Input id="edit-lead-phone" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy} />
+              <Input className="h-11 rounded-xl bg-card text-left tnum" id="edit-lead-phone" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={busy} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-status" className="text-xs font-medium">وضعیت</label>
@@ -1394,7 +1546,7 @@ function EditLeadDialog({
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
                 disabled={busy}
-                className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-11 w-full rounded-xl border border-input bg-card px-3.5 py-2 text-sm focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
               >
                 {LEAD_STATUSES.map((s) => (
                   <option key={s} value={s}>
@@ -1407,6 +1559,7 @@ function EditLeadDialog({
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="edit-lead-policy" className="text-xs font-medium">شماره بیمه‌نامه (اختیاری)</label>
                 <Input
+                  className="h-11 rounded-xl bg-card text-left tnum"
                   id="edit-lead-policy"
                   dir="ltr"
                   value={policyNumber}
@@ -1419,7 +1572,9 @@ function EditLeadDialog({
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-income" className="text-xs font-medium">درآمد ماهانه (تومان)</label>
               <Input
+                className="h-11 rounded-xl bg-card text-left tnum"
                 id="edit-lead-income"
+                dir="ltr"
                 inputMode="numeric"
                 value={income}
                 onChange={(e) => setIncome(normalizeNumericInput(e.target.value))}
@@ -1429,7 +1584,9 @@ function EditLeadDialog({
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-dep" className="text-xs font-medium">افراد وابسته</label>
               <Input
+                className="h-11 rounded-xl bg-card text-left tnum"
                 id="edit-lead-dep"
+                dir="ltr"
                 inputMode="numeric"
                 value={dependents}
                 onChange={(e) => setDependents(normalizeNumericInput(e.target.value))}
@@ -1439,7 +1596,9 @@ function EditLeadDialog({
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-debt" className="text-xs font-medium">بدهی (تومان)</label>
               <Input
+                className="h-11 rounded-xl bg-card text-left tnum"
                 id="edit-lead-debt"
+                dir="ltr"
                 inputMode="numeric"
                 value={debt}
                 onChange={(e) => setDebt(normalizeNumericInput(e.target.value))}
@@ -1449,7 +1608,9 @@ function EditLeadDialog({
             <div className="flex flex-col gap-1.5">
               <label htmlFor="edit-lead-cover" className="text-xs font-medium">برآورد پوشش (تومان)</label>
               <Input
+                className="h-11 rounded-xl bg-card text-left tnum"
                 id="edit-lead-cover"
+                dir="ltr"
                 inputMode="numeric"
                 value={estimatedCover}
                 onChange={(e) => setEstimatedCover(normalizeNumericInput(e.target.value))}
@@ -1466,7 +1627,7 @@ function EditLeadDialog({
 
           <div className="flex gap-3 pt-1">
             <Button
-              className="flex-1"
+              className="h-11 flex-1 rounded-full"
               disabled={busy}
               onClick={() => {
                 const payload = buildPayload();
@@ -1480,7 +1641,7 @@ function EditLeadDialog({
             >
               {busy ? "در حال ذخیره..." : "ذخیره تغییرات"}
             </Button>
-            <Button variant="outline" onClick={onClose} disabled={busy}>
+            <Button variant="outline" className="h-11 rounded-full px-5" onClick={onClose} disabled={busy}>
               انصراف
             </Button>
           </div>

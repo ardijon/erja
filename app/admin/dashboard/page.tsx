@@ -42,7 +42,7 @@ export default async function AdminDashboardPage() {
 
   return (
     <>
-      <div className="mx-auto w-full max-w-6xl px-4 pt-4">
+      <div className="mx-auto w-full max-w-5xl px-4 pt-6 sm:pt-8">
         <LicenseStatusCard status={licenseStatus} />
       </div>
       <DashboardClient />

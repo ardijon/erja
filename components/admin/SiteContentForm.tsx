@@ -10,6 +10,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { FloatingField } from "@/components/admin/FloatingField";
 import { Skeleton } from "@/components/ui/skeleton";
+import Link from "next/link";
+import { Camera, ContactRound, Info, LayoutTemplate, UserRound } from "lucide-react";
+
 import { siteContentSchema } from "@/lib/site-content";
 import type { Resolver } from "react-hook-form";
 
@@ -136,12 +139,12 @@ export function SiteContentForm() {
 
   if (loadState.status === "loading") {
     return (
-      <Card>
+      <Card className="admin-card">
         <CardHeader>
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-64 mt-2" />
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-5">
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-24 w-full" />
@@ -153,7 +156,7 @@ export function SiteContentForm() {
 
   if (loadState.status === "error") {
     return (
-      <Card>
+      <Card className="admin-card">
         <CardContent className="py-8 text-center">
           <p className="text-sm text-destructive leading-7">{loadState.message}</p>
           <Button variant="outline" className="mt-4" onClick={load}>
@@ -166,17 +169,29 @@ export function SiteContentForm() {
 
   return (
     <form onSubmit={form.handleSubmit(onSubmit as unknown as Parameters<typeof form.handleSubmit>[0])} className="flex flex-col gap-6" noValidate>
-      <p className="rounded-md border border-dashed bg-muted/30 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
-        تنظیمات پیام‌رسان‌ها (واتساپ و تلگرام) به صفحهٔ <span className="font-medium text-foreground">تنظیمات اتصال</span> منتقل شده است.
+      <p className="flex items-start gap-2 rounded-xl border border-dashed bg-muted/30 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
+        <Info className="mt-1 size-3.5 shrink-0 text-primary-strong" aria-hidden />
+        <span>
+          تنظیمات پیام‌رسان‌ها (واتساپ و تلگرام) در صفحهٔ{" "}
+          <Link href="/admin/settings" className="font-medium text-primary-strong underline underline-offset-4">
+            تنظیمات اتصال
+          </Link>{" "}
+          مدیریت می‌شود.
+        </span>
       </p>
 
       {/* Identity */}
-      <Card>
+      <Card className="admin-card">
         <CardHeader>
-          <CardTitle className="text-sm">هویت و معرفی</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]">
+            <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+              <UserRound className="size-4" aria-hidden />
+            </span>
+            هویت و معرفی
+          </CardTitle>
           <CardDescription className="leading-6">نام، عنوان، عکس و توضیحات بخش Hero</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-5">
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-0.5 relative">
               <FloatingField
@@ -205,7 +220,7 @@ export function SiteContentForm() {
                 label="کد نمایندگی"
                 id="sc-agency-code"
                 dir="ltr"
-                className="text-start"
+                className="text-left"
                 {...form.register("agencyCode")}
               />
               <p className="text-xs text-muted-foreground mt-1">در فوتر و کارت دیجیتال نمایش داده می‌شود</p>
@@ -240,14 +255,16 @@ export function SiteContentForm() {
             ) : null}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border bg-muted/30 p-4">
+            <p className="mb-3 text-xs font-medium text-foreground/80">آمار نوار سبز صفحه اصلی</p>
+            <div className="grid gap-4 sm:grid-cols-3">
             <div className="flex flex-col gap-0.5 relative">
               <FloatingField
                 label="سال سابقه *"
                 id="sc-years"
                 inputMode="numeric"
                 dir="ltr"
-                className="text-start"
+                className="text-left"
                 {...form.register("yearsExperience")}
                 aria-invalid={!!form.formState.errors.yearsExperience}
               />
@@ -261,7 +278,7 @@ export function SiteContentForm() {
                 id="sc-insured"
                 inputMode="numeric"
                 dir="ltr"
-                className="text-start"
+                className="text-left"
                 {...form.register("insuredCount")}
                 aria-invalid={!!form.formState.errors.insuredCount}
               />
@@ -275,7 +292,7 @@ export function SiteContentForm() {
                 id="sc-score"
                 inputMode="decimal"
                 dir="ltr"
-                className="text-start"
+                className="text-left"
                 {...form.register("satisfactionScore")}
                 aria-invalid={!!form.formState.errors.satisfactionScore}
               />
@@ -283,24 +300,30 @@ export function SiteContentForm() {
                 <p role="alert" className="text-xs text-destructive">{form.formState.errors.satisfactionScore.message}</p>
               ) : null}
             </div>
+            </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Contact */}
-      <Card>
+      <Card className="admin-card">
         <CardHeader>
-          <CardTitle className="text-sm">اطلاعات تماس</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]">
+            <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+              <ContactRound className="size-4" aria-hidden />
+            </span>
+            اطلاعات تماس
+          </CardTitle>
           <CardDescription className="leading-6">تلفن، وب‌سایت، کد نمایندگی و آدرس — در فوتر و کارت دیجیتال نمایش داده می‌شود</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-0.5 relative">
               <FloatingField
                 label="تلفن *"
                 id="sc-phone"
                 dir="ltr"
-                className="text-start"
+                className="text-left"
                 {...form.register("phone")}
                 aria-invalid={!!form.formState.errors.phone}
               />
@@ -315,7 +338,7 @@ export function SiteContentForm() {
               label="وب‌سایت *"
               id="sc-website"
               dir="ltr"
-              className="text-start"
+              className="text-left"
               {...form.register("website")}
               aria-invalid={!!form.formState.errors.website}
             />
@@ -339,12 +362,17 @@ export function SiteContentForm() {
       </Card>
 
       {/* Section copy */}
-      <Card>
+      <Card className="admin-card">
         <CardHeader>
-          <CardTitle className="text-sm">متن سکشن‌های صفحه اصلی</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-[15px]">
+            <span className="flex size-8 items-center justify-center rounded-full bg-pine text-primary">
+              <LayoutTemplate className="size-4" aria-hidden />
+            </span>
+            متن سکشن‌های صفحه اصلی
+          </CardTitle>
           <CardDescription className="leading-6">خالی بگذارید تا متن پیش‌فرض نمایش داده شود</CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="flex flex-col gap-5">
           <div className="flex flex-col gap-0.5 relative">
             <FloatingField
               label="عنوان ماشین‌حساب"
@@ -387,23 +415,25 @@ export function SiteContentForm() {
         </CardContent>
       </Card>
 
-      {saveMessage ? (
-        <p role="status" className={`text-sm leading-6 ${saveMessage.kind === "success" ? "text-success" : "text-destructive"}`}>
-          {saveMessage.text}
-        </p>
-      ) : null}
-      {form.formState.errors.root ? (
-        <p role="alert" className="text-sm text-destructive">
-          {(form.formState.errors.root as unknown as { message?: string }).message}
-        </p>
-      ) : null}
-
-      <div className="flex gap-3">
-        <Button type="submit" disabled={form.formState.isSubmitting} className="min-w-32">
-          {form.formState.isSubmitting ? "در حال ذخیره..." : "ذخیره تغییرات"}
-        </Button>
-        <Button type="button" variant="outline" onClick={load} disabled={form.formState.isSubmitting}>
+      <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-2xl border bg-card/95 p-3 shadow-[0_16px_36px_-18px_rgb(23_53_43/0.45)] backdrop-blur">
+        {saveMessage ? (
+          <p role="status" className={`min-w-0 flex-1 text-sm leading-6 ${saveMessage.kind === "success" ? "text-success" : "text-destructive"}`}>
+            {saveMessage.text}
+          </p>
+        ) : form.formState.errors.root ? (
+          <p role="alert" className="min-w-0 flex-1 text-sm leading-6 text-destructive">
+            {(form.formState.errors.root as unknown as { message?: string }).message}
+          </p>
+        ) : (
+          <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
+            تغییرات فقط با دکمه ذخیره روی سایت اعمال می‌شود.
+          </p>
+        )}
+        <Button type="button" variant="outline" className="h-11 rounded-full px-5" onClick={load} disabled={form.formState.isSubmitting}>
           بازگردانی
+        </Button>
+        <Button type="submit" disabled={form.formState.isSubmitting} className="h-11 min-w-32 rounded-full px-6 shadow-md shadow-primary/25">
+          {form.formState.isSubmitting ? "در حال ذخیره..." : "ذخیره تغییرات"}
         </Button>
       </div>
     </form>
@@ -450,14 +480,14 @@ function PhotoUploader({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <Label>عکس نماینده *</Label>
-      <div className="flex items-center gap-3">
+    <div className="flex flex-col gap-2 rounded-xl border bg-muted/30 p-4">
+      <Label className="text-xs font-medium text-foreground/75">عکس نماینده *</Label>
+      <div className="flex flex-wrap items-center gap-4">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={photoValue || "/images/profile-placeholder.jpg"}
           alt="پیش‌نمایش عکس نماینده"
-          className="size-16 rounded-full border object-cover"
+          className="size-20 shrink-0 rounded-full border-2 border-primary/30 object-cover shadow-sm ring-4 ring-primary/10"
         />
         <div className="flex flex-col gap-1.5">
           <input
@@ -472,10 +502,11 @@ function PhotoUploader({
             type="button"
             variant="outline"
             size="sm"
-            className="w-fit"
+            className="h-10 w-fit rounded-full px-4"
             disabled={busy}
             onClick={() => inputRef.current?.click()}
           >
+            <Camera className="size-4" aria-hidden />
             {busy ? "در حال آپلود..." : "انتخاب عکس (گالری / دوربین)"}
           </Button>
           <p className="text-xs text-muted-foreground">
