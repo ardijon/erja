@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import Link from "next/link";
 import { headers } from "next/headers";
-import { Phone, Star, UserPlus } from "lucide-react";
+import { Calculator, Phone, Star, UserPlus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { QrBlock } from "@/components/card/QrBlock";
@@ -181,14 +182,33 @@ export default async function CardPage() {
             ))}
           </div>
 
+          {/* بخش اقدام کارت: دکمه اصلی + دو کاشی هم‌اندازه */}
           <div className="flex w-full flex-col gap-3">
-            <Button asChild className="w-full" size="lg">
+            <Button
+              asChild
+              size="lg"
+              className="w-full rounded-2xl py-6 text-base font-bold shadow-lg shadow-primary/25 transition-transform hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99]"
+            >
               <a href="/api/vcard" download aria-label="افزودن به مخاطبین">
-                <UserPlus className="size-5" aria-hidden />
+                <span className="flex size-8 items-center justify-center rounded-full bg-primary-foreground/20">
+                  <UserPlus className="size-5" aria-hidden />
+                </span>
                 افزودن به مخاطبین
               </a>
             </Button>
-            <ShareCardButton url={cardUrl} name={content.name} />
+            <div className="grid w-full grid-cols-2 gap-3">
+              <ShareCardButton url={cardUrl} name={content.name} />
+              <Link
+                href="/#calculator"
+                aria-label="محاسبه پوشش من"
+                className="flex flex-col items-center gap-2 rounded-2xl bg-pine-foreground/[0.08] px-3 py-4 text-sm font-bold text-pine-foreground ring-1 ring-inset ring-pine-foreground/15 transition-all hover:bg-pine-foreground/[0.14] hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98]"
+              >
+                <span className="flex size-10 items-center justify-center rounded-full bg-primary/20 text-primary">
+                  <Calculator className="size-5" aria-hidden />
+                </span>
+                محاسبه پوشش من
+              </Link>
+            </div>
           </div>
 
           <QrBlock url={cardUrl} size={128} />

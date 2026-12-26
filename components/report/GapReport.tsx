@@ -131,6 +131,55 @@ export function GapReport({ lead, gap }: { lead: ReportLead; gap: GapData | null
               </p>
             </div>
 
+            {/* نمودار میله‌ای: پوشش لازم در برابر پوشش فعلی و پس‌انداز */}
+            {(() => {
+              const needed =
+                gap.breakdown.annualNeed * 10 + gap.breakdown.dependentAllowance + gap.breakdown.debt;
+              const have = gap.breakdown.currentCoverage + gap.breakdown.savings;
+              const max = Math.max(needed, have, 1);
+              const rows = [
+                { label: "پوشش لازم خانواده", value: needed, barClass: "bg-pine" },
+                { label: "پوشش فعلی + پس‌انداز", value: have, barClass: "bg-success" },
+                ...(gap.coverageGap > 0
+                  ? [{ label: "شکاف پوشش", value: gap.coverageGap, barClass: "bg-primary" }]
+                  : []),
+              ];
+              return (
+                <div className="mt-6">
+                  <h2 className="mb-3 text-sm font-bold text-primary-strong">تصویر شکاف پوشش</h2>
+                  <div
+                    className="flex flex-col gap-3 rounded-lg border bg-muted/30 p-4"
+                    role="img"
+                    aria-label={`پوشش لازم ${formatCurrencyIRT(needed)}، پوشش فعلی و پس‌انداز ${formatCurrencyIRT(have)}${gap.coverageGap > 0 ? `، شکاف ${formatCurrencyIRT(gap.coverageGap)}` : ""}`}
+                  >
+                    {rows.map((r) => (
+                      <div key={r.label} className="flex flex-col gap-1">
+                        <div className="flex items-baseline justify-between text-xs">
+                          <span className="font-medium">{r.label}</span>
+                          <span className="tnum font-bold">{formatCurrencyIRT(r.value)}</span>
+                        </div>
+                        <div className="h-3.5 overflow-hidden rounded-full bg-border/50">
+                          <div
+                            className={`h-full rounded-full ${r.barClass}`}
+                            style={{
+                              width: `${Math.max(2, Math.round((r.value / max) * 100))}%`,
+                              printColorAdjust: "exact",
+                              WebkitPrintColorAdjust: "exact",
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                    <p className="text-[11px] leading-5 text-muted-foreground">
+                      {gap.coverageGap > 0
+                        ? "میله برنزی همان بخشی است که بیمه عمر باید تأمین کند تا خانواده به پوشش لازم برسد."
+                        : "پوشش فعلی و پس‌انداز شما به پوشش لازم رسیده است."}
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* جزئیات فرمول */}
             <div className="mt-6">
               <h2 className="mb-3 text-sm font-bold text-primary-strong">جزئیات محاسبه</h2>

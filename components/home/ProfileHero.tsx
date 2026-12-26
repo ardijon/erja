@@ -5,7 +5,7 @@ import { Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/shared/Motion";
 import { SealMark } from "@/components/shared/SealMark";
-import { toPersianDigits } from "@/lib/format";
+import { formatNumberFa, toPersianDigits } from "@/lib/format";
 import type { ResolvedSiteContent } from "@/lib/site-content";
 
 /**
@@ -23,6 +23,18 @@ export default function ProfileHero({ content }: { content: ResolvedSiteContent 
           <SealMark className="pointer-events-none absolute -top-8 start-0 size-36 opacity-[0.05]" />
           <p className="text-sm font-bold text-primary-strong">
             {name} · {title} · {toPersianDigits(yearsExperience)} سال سابقه
+          </p>
+          {/* اثبات اعتماد بالای تیتر (الهام Ethos): امتیاز و تعداد بیمه‌شده پیش از پیام اصلی */}
+          <p className="flex flex-wrap items-center gap-2 text-sm font-bold">
+            <span className="flex items-center gap-0.5" aria-hidden>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Star key={i} className="size-4 fill-primary text-primary" />
+              ))}
+            </span>
+            <span className="tnum">{toPersianDigits(satisfactionScore.toFixed(1))} از ۵</span>
+            <span className="font-normal text-muted-foreground">
+              · اعتماد {formatNumberFa(insuredCount)}+ بیمه‌شده
+            </span>
           </p>
           <h1 id="profile-heading" className="text-3xl font-black leading-snug sm:text-4xl sm:leading-snug">
             خانواده‌تان اگر شما نباشید،

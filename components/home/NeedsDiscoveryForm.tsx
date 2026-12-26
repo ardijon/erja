@@ -109,6 +109,7 @@ const STEPS = [
 
 export default function NeedsDiscoveryForm({ title, description }: Props) {
   const [step, setStep] = React.useState(0);
+  const [mode, setMode] = React.useState<"quick" | "detailed">("quick");
   const [loading, setLoading] = React.useState(false);
   const [result, setResult] = React.useState<{
     coverageGap: number;
@@ -246,9 +247,157 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
     }
   }
 
+  // ─── اسلایدر هم‌گام با فیلد عددی (الهام Ethos) ─────────────────────
+  const incomeNum = parseIrrInput(watchedIncome ?? "") ?? 0;
+  const dependentsNum = parseIrrInput(watchedDependents ?? "") ?? 0;
+
+  function incomeField() {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="monthlyIncome">درآمد ماهانه خالص (تومان)</Label>
+        <MoneyInput
+          id="monthlyIncome"
+          field={step1Form.register("monthlyIncome")}
+          placeholder={`مثال: ${formatNumberFa(15000000)}`}
+          invalid={!!step1Form.formState.errors.monthlyIncome}
+        />
+        <input
+          type="range"
+          min={0}
+          max={200_000_000}
+          step={1_000_000}
+          value={Math.min(200_000_000, Math.max(0, incomeNum))}
+          aria-label="اسلایدر درآمد ماهانه"
+          aria-valuetext={formatCurrencyIRT(Math.min(200_000_000, Math.max(0, incomeNum)))}
+          className="w-full accent-primary"
+          onChange={(e) =>
+            step1Form.setValue("monthlyIncome", formatNumberFa(Number(e.target.value)), {
+              shouldValidate: false,
+              shouldDirty: true,
+            })
+          }
+        />
+        <div className="flex justify-between text-[11px] text-muted-foreground" aria-hidden>
+          <span>{formatNumberFa(0)}</span>
+          <span>{formatNumberFa(200_000_000)} تومان</span>
+        </div>
+        {step1Form.formState.errors.monthlyIncome && (
+          <p role="alert" className="text-xs text-destructive">{step1Form.formState.errors.monthlyIncome.message}</p>
+        )}
+      </div>
+    );
+  }
+
+  function dependentsField() {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="dependents">چند نفر از مخارج‌شان به شما وابسته است؟</Label>
+        <Input
+          id="dependents"
+          inputMode="numeric"
+          placeholder="تعداد افراد (شامل فرزند، پدر، مادر...)"
+          dir="rtl"
+          autoComplete="off"
+          aria-invalid={!!step1Form.formState.errors.dependents}
+          {...step1Form.register("dependents")}
+        />
+        <input
+          type="range"
+          min={0}
+          max={10}
+          step={1}
+          value={Math.min(10, Math.max(0, dependentsNum))}
+          aria-label="اسلایدر تعداد افراد وابسته"
+          aria-valuetext={`${formatNumberFa(Math.min(10, Math.max(0, dependentsNum)))} نفر`}
+          className="w-full accent-primary"
+          onChange={(e) =>
+            step1Form.setValue("dependents", formatNumberFa(Number(e.target.value)), {
+              shouldValidate: false,
+              shouldDirty: true,
+            })
+          }
+        />
+        <div className="flex justify-between text-[11px] text-muted-foreground" aria-hidden>
+          <span>{formatNumberFa(0)} نفر</span>
+          <span>{formatNumberFa(10)} نفر</span>
+        </div>
+        {step1Form.formState.errors.dependents && (
+          <p role="alert" className="text-xs text-destructive">{step1Form.formState.errors.dependents.message}</p>
+        )}
+      </div>
+    );
+  }
+
+  // برآورد سریع → ادامه محاسبه دقیق با همان مقادیر (پیش‌پرشده)
+  async function quickToDetailed() {
+    const ok = await step1Form.trigger(["monthlyIncome", "dependents"]);
+    if (!ok) return;
+    setRawValues((prev) => ({ ...prev, ...step1Form.getValues() }));
+    setMode("detailed");
+    setStep(1);
+  }
+
+  // برآورد سریع → درخواست مشاوره: محاسبه سمت سرور و رفتن به قدم تماس
+  async function quickToConsultation() {
+    const ok = await step1Form.trigger(["monthlyIncome", "dependents"]);
+    if (!ok) return;
+    const s1 = step1Form.getValues();
+    setLoading(true);
+    setCalcError(null);
+    try {
+      const res = await fetch("/api/calculator", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          monthlyIncome: parseIrrInput(s1.monthlyIncome) ?? 0,
+          dependents: parseIrrInput(s1.dependents) ?? 0,
+          debt: 0,
+          currentCoverage: 0,
+          savings: 0,
+          annualExpenses: 0,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "خطا در محاسبه.");
+      setResult(data);
+      setMode("detailed");
+      setStep(2);
+    } catch (err) {
+      setCalcError(err instanceof Error ? err.message : "خطا در محاسبه.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <section id="calculator" aria-labelledby="calculator-heading" className="flex flex-col gap-4 rounded-xl border border-primary/10 bg-card p-4 sm:p-6">
+      {/* انتخاب حالت: برآورد سریع / محاسبه دقیق */}
+      <div className="grid grid-cols-2 gap-1 rounded-full bg-secondary p-1" role="tablist" aria-label="حالت محاسبه">
+        {(
+          [
+            { key: "quick", label: "برآورد سریع" },
+            { key: "detailed", label: "محاسبه دقیق" },
+          ] as const
+        ).map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={mode === t.key}
+            onClick={() => setMode(t.key)}
+            className={`rounded-full py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              mode === t.key
+                ? "bg-card text-primary-strong shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* Progress bar */}
+      {mode === "detailed" && (
       <div className="flex items-center gap-2" role="progressbar" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={3}>
         {STEPS.map((s, i) => (
           <React.Fragment key={s.label}>
@@ -267,12 +416,15 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
         ))}
       </div>
 
+      )}
+      {mode === "detailed" && (
       <div className="h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden>
         <div
           className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
           style={{ width: `${((step + 1) / 3) * 100}%` }}
         />
       </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -285,37 +437,39 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
-          {/* قدم ۱: اطلاعات پایه */}
-          {step === 0 && (
-            <form onSubmit={step1Form.handleSubmit(onStep1Submit)} className="flex flex-col gap-5" noValidate>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="monthlyIncome">درآمد ماهانه خالص (تومان)</Label>
-                <MoneyInput
-                  id="monthlyIncome"
-                  field={step1Form.register("monthlyIncome")}
-                  placeholder={`مثال: ${formatNumberFa(15000000)}`}
-                  invalid={!!step1Form.formState.errors.monthlyIncome}
-                />
-                {step1Form.formState.errors.monthlyIncome && (
-                  <p role="alert" className="text-xs text-destructive">{step1Form.formState.errors.monthlyIncome.message}</p>
-                )}
+          {/* برآورد سریع: فقط درآمد و وابسته‌ها */}
+          {mode === "quick" && (
+            <div className="flex flex-col gap-5">
+              {incomeField()}
+              {dependentsField()}
+              <div className="rounded-2xl bg-secondary px-4 py-3 text-center" aria-live="polite">
+                <p className="text-xs text-muted-foreground">برآورد اولیه پوشش لازم</p>
+                <p className="tnum text-xl font-black">
+                  {liveEstimate ? `${formatNumberFa(liveEstimate)} تومان` : "—"}
+                </p>
+                <p className="mt-1 text-[11px] leading-5 text-muted-foreground">
+                  برآورد سریع است؛ محاسبه دقیق، پوشش فعلی و پس‌انداز شما را هم کم می‌کند.
+                </p>
               </div>
+              {calcError && <p role="alert" className="text-sm text-destructive">{calcError}</p>}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <Button type="button" onClick={quickToDetailed} className="flex-1 rounded-full py-6 shadow-md shadow-primary/20">
+                  محاسبه دقیق شکاف
+                  <ArrowLeft className="me-1 size-4" />
+                </Button>
+                <Button type="button" variant="outline" disabled={loading} onClick={quickToConsultation} className="flex-1 rounded-full py-6">
+                  {loading ? "در حال محاسبه..." : "درخواست مشاوره"}
+                </Button>
+              </div>
+            </div>
+          )}
 
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="dependents">چند نفر از مخارج‌شان به شما وابسته است؟</Label>
-                <Input
-                  id="dependents"
-                  inputMode="numeric"
-                  placeholder="تعداد افراد (شامل فرزند، پدر، مادر...)"
-                  dir="rtl"
-                  autoComplete="off"
-                  aria-invalid={!!step1Form.formState.errors.dependents}
-                  {...step1Form.register("dependents")}
-                />
-                {step1Form.formState.errors.dependents && (
-                  <p role="alert" className="text-xs text-destructive">{step1Form.formState.errors.dependents.message}</p>
-                )}
-              </div>
+          {/* قدم ۱: اطلاعات پایه */}
+          {mode === "detailed" && step === 0 && (
+            <form onSubmit={step1Form.handleSubmit(onStep1Submit)} className="flex flex-col gap-5" noValidate>
+              {incomeField()}
+
+              {dependentsField()}
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="debt">وام‌ها و اقساط معوق (تومان — اختیاری)</Label>
@@ -345,7 +499,7 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
           )}
 
           {/* قدم ۲: پوشش و پس‌انداز */}
-          {step === 1 && (
+          {mode === "detailed" && step === 1 && (
             <form onSubmit={step2Form.handleSubmit(onStep2Submit)} className="flex flex-col gap-5" noValidate>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="currentCoverage">پوشش بیمه عمر فعلی (تومان)</Label>
@@ -404,7 +558,7 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
           )}
 
           {/* قدم ۳: هدف + ثبت نهایی */}
-          {step === 2 && (
+          {mode === "detailed" && step === 2 && (
             <>
               {result && (
                 <div className="rounded-lg border border-primary/25 bg-primary/[0.04] p-4">
@@ -525,7 +679,8 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
       </Card>
       <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
         <ShieldCheck className="size-4 text-success" aria-hidden />
-        اطلاعات شما فقط برای مشاوره استفاده می‌شود و به هیچ‌کس داده نمی‌شود. قدم {toPersianDigits(step + 1)} از {toPersianDigits(3)}
+        اطلاعات شما فقط برای مشاوره استفاده می‌شود و به هیچ‌کس داده نمی‌شود.
+        {mode === "detailed" ? <> قدم {toPersianDigits(step + 1)} از {toPersianDigits(3)}</> : null}
       </p>
     </section>
   );
