@@ -17,10 +17,13 @@ export function SealMark({ className }: { className?: string }) {
       <circle cx="50" cy="50" r="9" stroke="currentColor" strokeWidth="2.5" />
       {Array.from({ length: 12 }).map((_, i) => {
         const a = (i * 30 * Math.PI) / 180;
-        const x1 = 50 + 16 * Math.cos(a);
-        const y1 = 50 + 16 * Math.sin(a);
-        const x2 = 50 + 34 * Math.cos(a);
-        const y2 = 50 + 34 * Math.sin(a);
+        // گرد کردن مختصات: خروجی سرور و مرورگر باید دقیقاً یکی باشد،
+        // وگرنه خطای hydration mismatch می‌دهد.
+        const r3 = (n: number) => Math.round(n * 1000) / 1000;
+        const x1 = r3(50 + 16 * Math.cos(a));
+        const y1 = r3(50 + 16 * Math.sin(a));
+        const x2 = r3(50 + 34 * Math.cos(a));
+        const y2 = r3(50 + 34 * Math.sin(a));
         return (
           <line
             key={i}
