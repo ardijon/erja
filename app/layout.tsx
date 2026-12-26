@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/shared/ThemeProvider";
 import { SiteHeader } from "@/components/shared/SiteHeader";
 import { SiteFooter } from "@/components/shared/SiteFooter";
 import { ContactDock } from "@/components/shared/ContactDock";
+import { MobileBottomNav } from "@/components/shared/MobileBottomNav";
 import { getSiteContent } from "@/lib/site-content";
 import { licenseBlockedReason } from "@/lib/license";
 import { LicenseBlocked } from "@/components/shared/LicenseBlocked";
@@ -48,7 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           ) : (
             <>
           <SiteHeader siteName={content.name} />
-          <main className="flex-1">{children}</main>
+          <main className="flex-1 pb-20 md:pb-0">{children}</main>
           <ContactDock
             whatsappNumber={content.whatsapp.number}
             whatsappMessage={content.whatsapp.openerMessage}
@@ -58,6 +59,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             eitaaMessage={content.eitaa.message}
             rubikaUsername={content.rubika.username}
             rubikaMessage={content.rubika.message}
+          />
+          <MobileBottomNav
+            phone={content.phone}
+            whatsappNumber={content.whatsapp.number}
+            whatsappMessage={content.whatsapp.openerMessage}
           />
           <SiteFooter
             phone={content.phone}

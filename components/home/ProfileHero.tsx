@@ -1,65 +1,83 @@
 import Image from "next/image";
+import Link from "next/link";
+import { Star } from "lucide-react";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { CountUp } from "@/components/shared/Motion";
 import { SealMark } from "@/components/shared/SealMark";
-import { formatNumberFa, toPersianDigits } from "@/lib/format";
+import { toPersianDigits } from "@/lib/format";
 import type { ResolvedSiteContent } from "@/lib/site-content";
 
+/**
+ * معرفی نماینده — دو ستونه در دسکتاپ، عکس بالا در موبایل.
+ * تیتر اصلی متن بازاریابی قالب است (نه داده مشتری)؛ نام و آمار از محتوای سایت می‌آید.
+ */
 export default function ProfileHero({ content }: { content: ResolvedSiteContent }) {
   const { name, title, bio, photo, yearsExperience, insuredCount, satisfactionScore } = content;
+  const hasRealPhoto = photo && !photo.includes("profile-placeholder");
 
   return (
     <section aria-labelledby="profile-heading" className="flex flex-col gap-6">
-      <Card className="relative overflow-hidden">
-        <SealMark className="pointer-events-none absolute -top-10 -start-10 size-44 opacity-[0.05]" />
-        <CardContent className="flex flex-col items-center gap-4 pt-6 text-center">
-          <div className="size-32 overflow-hidden rounded-full bg-muted ring-1 ring-primary/25 ring-offset-2 ring-offset-card">
+      <div className="grid items-center gap-6 md:grid-cols-[1.15fr_0.85fr] md:gap-10">
+        <div className="relative order-2 flex flex-col items-start gap-4 md:order-1">
+          <SealMark className="pointer-events-none absolute -top-8 start-0 size-36 opacity-[0.05]" />
+          <p className="text-sm font-bold text-primary-strong">
+            {name} · {title} · {toPersianDigits(yearsExperience)} سال سابقه
+          </p>
+          <h1 id="profile-heading" className="text-3xl font-black leading-snug sm:text-4xl sm:leading-snug">
+            خانواده‌تان اگر شما نباشید،
+            <br />
+            چقدر کم می‌آورد؟
+          </h1>
+          <p className="max-w-prose text-base leading-8 text-muted-foreground">{bio}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild size="lg" className="rounded-full px-7">
+              <Link href="#calculator">محاسبه پوشش من</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline" className="rounded-full px-7">
+              <Link href="/card">کارت دیجیتال من</Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="relative order-1 overflow-hidden rounded-3xl bg-pine md:order-2">
+          {hasRealPhoto ? (
             <Image
               src={photo}
               alt={`عکس ${name}`}
-              width={128}
-              height={128}
+              width={640}
+              height={720}
               priority
-              sizes="128px"
-              className="size-32 object-cover sepia-[.08] saturate-[1.05]"
+              sizes="(max-width: 768px) 100vw, 400px"
+              className="aspect-[4/3] w-full object-cover md:aspect-[8/9]"
             />
+          ) : (
+            <div className="flex aspect-[4/3] w-full items-center justify-center md:aspect-[8/9]" aria-hidden>
+              <SealMark className="size-40 text-pine-foreground opacity-70" />
+            </div>
+          )}
+          <div className="absolute bottom-4 start-4 flex items-center gap-1.5 rounded-2xl bg-card/95 px-3.5 py-2 text-sm font-bold shadow-lg backdrop-blur">
+            <Star className="size-4 fill-primary text-primary" aria-hidden />
+            <span className="tnum">{toPersianDigits(satisfactionScore.toFixed(1))}</span>
+            <span className="font-normal text-muted-foreground">از ۵ · رضایت بیمه‌شده‌ها</span>
           </div>
+        </div>
+      </div>
 
-          <div className="flex flex-col items-center gap-2">
-            <h1 id="profile-heading" className="text-2xl font-bold">
-              {name}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {title}
-              <span className="mx-2 inline-block text-muted-foreground/60">·</span>
-              <span>{toPersianDigits(yearsExperience)} سال سابقه</span>
-            </p>
-            <p className="max-w-prose text-base leading-8 text-muted-foreground">{bio}</p>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="flex items-stretch justify-between p-0">
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 px-2 py-4 text-center">
-            <span className="text-lg font-bold">+{formatNumberFa(insuredCount)}</span>
-            <span className="text-xs text-muted-foreground">بیمه‌شده</span>
-          </div>
-          <Separator orientation="vertical" className="h-auto" />
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 px-2 py-4 text-center">
-            <span className="text-lg font-bold">{formatNumberFa(yearsExperience)}</span>
-            <span className="text-xs text-muted-foreground">سال سابقه</span>
-          </div>
-          <Separator orientation="vertical" className="h-auto" />
-          <div className="flex flex-1 flex-col items-center justify-center gap-1 px-2 py-4 text-center">
-            <span className="text-lg font-bold text-success">
-              {formatNumberFa(satisfactionScore, { maximumFractionDigits: 1 })}
-            </span>
-            <span className="text-xs text-muted-foreground">رضایت (از ۵)</span>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid grid-cols-3 rounded-3xl bg-pine px-2 py-5 text-center text-pine-foreground">
+        <div className="flex flex-col gap-1">
+          <CountUp value={insuredCount} suffix="+" className="text-2xl font-black text-primary sm:text-3xl" />
+          <span className="text-xs opacity-85">بیمه‌شده</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <CountUp value={yearsExperience} className="text-2xl font-black text-primary sm:text-3xl" />
+          <span className="text-xs opacity-85">سال سابقه</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <CountUp value={satisfactionScore} fractionDigits={1} className="text-2xl font-black text-primary sm:text-3xl" />
+          <span className="text-xs opacity-85">رضایت (از ۵)</span>
+        </div>
+      </div>
     </section>
   );
 }

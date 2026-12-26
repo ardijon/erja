@@ -4,14 +4,15 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { ArrowLeft, ArrowRight, Check, FileText, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, FileText, ShieldCheck, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SealMark } from "@/components/shared/SealMark";
-import { formatCurrencyIRT, formatNumberFa, toEnglishDigits, normalizeNumericInput } from "@/lib/format";
+import { calculateCoverage } from "@/lib/calculator";
+import { formatCurrencyIRT, formatNumberFa, toEnglishDigits, normalizeNumericInput, toPersianDigits } from "@/lib/format";
 
 function parseIrrInput(value: string): number | null {
   const ascii = toEnglishDigits(value).replace(/[,،\s٬]/g, "").trim();
@@ -147,6 +148,19 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
     mode: "onSubmit",
   });
 
+  const watchedIncome = step1Form.watch("monthlyIncome");
+  const watchedDependents = step1Form.watch("dependents");
+  const watchedDebt = step1Form.watch("debt");
+  const liveEstimate = React.useMemo(() => {
+    const income = parseIrrInput(watchedIncome ?? "") ?? 0;
+    if (income <= 0) return null;
+    return calculateCoverage({
+      monthlyIncome: income,
+      dependents: Math.min(20, Math.max(0, Math.trunc(parseIrrInput(watchedDependents ?? "") ?? 0))),
+      debt: watchedDebt?.trim() ? (parseIrrInput(watchedDebt) ?? 0) : 0,
+    }).estimatedCover;
+  }, [watchedIncome, watchedDependents, watchedDebt]);
+
   function goNext() {
     setStep((s) => Math.min(s + 1, 2));
   }
@@ -253,6 +267,13 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
         ))}
       </div>
 
+      <div className="h-1.5 overflow-hidden rounded-full bg-secondary" aria-hidden>
+        <div
+          className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+          style={{ width: `${((step + 1) / 3) * 100}%` }}
+        />
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle id="calculator-heading" className="flex items-center gap-2 text-base">
@@ -309,7 +330,14 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
                 )}
               </div>
 
-              <Button type="submit" className="w-full shadow-md shadow-primary/20">
+              <div className="rounded-2xl bg-secondary px-4 py-3 text-center" aria-live="polite">
+                <p className="text-xs text-muted-foreground">برآورد اولیه پوشش لازم</p>
+                <p className="tnum text-xl font-black">
+                  {liveEstimate ? `${formatNumberFa(liveEstimate)} تومان` : "—"}
+                </p>
+              </div>
+
+              <Button type="submit" className="sticky bottom-24 w-full rounded-full py-6 shadow-md shadow-primary/20 md:static">
                 مرحله بعد
                 <ArrowLeft className="me-1 size-4" />
               </Button>
@@ -495,6 +523,10 @@ export default function NeedsDiscoveryForm({ title, description }: Props) {
           )}
         </CardContent>
       </Card>
+      <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+        <ShieldCheck className="size-4 text-success" aria-hidden />
+        اطلاعات شما فقط برای مشاوره استفاده می‌شود و به هیچ‌کس داده نمی‌شود. قدم {toPersianDigits(step + 1)} از {toPersianDigits(3)}
+      </p>
     </section>
   );
 }

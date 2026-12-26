@@ -4,6 +4,8 @@ import ProfileHero from "@/components/home/ProfileHero";
 import ReferralCta from "@/components/home/ReferralCta";
 import { cookies } from "next/headers";
 
+import { Reveal } from "@/components/shared/Motion";
+
 import { prisma } from "@/lib/db";
 import { REFERRAL_COOKIE_NAME, verifyReferralCookieValue } from "@/lib/referral";
 import { getSiteContent } from "@/lib/site-content";
@@ -44,15 +46,21 @@ export default async function Home() {
   ]);
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-8">
+    <div className="mx-auto flex max-w-5xl flex-col gap-10 px-4 py-8">
       <ProfileHero content={content} />
-      <NeedsDiscoveryForm title={content.calculatorTitle} description={content.calculatorDesc} />
-      <FaqSection items={faqItems} title={content.faqPreviewTitle} />
-      <ReferralCta
-        title={content.referralTitle}
-        description={content.referralDesc}
-        referredByName={referredByName}
-      />
+      <Reveal>
+        <NeedsDiscoveryForm title={content.calculatorTitle} description={content.calculatorDesc} />
+      </Reveal>
+      <Reveal>
+        <ReferralCta
+          title={content.referralTitle}
+          description={content.referralDesc}
+          referredByName={referredByName}
+        />
+      </Reveal>
+      <Reveal>
+        <FaqSection items={faqItems} title={content.faqPreviewTitle} />
+      </Reveal>
     </div>
   );
 }

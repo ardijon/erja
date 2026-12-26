@@ -37,6 +37,8 @@ Token table (implemented in `globals.css`):
 | `--primary` (CTA bronze) | `#C98A3B` | `#D9A24B` |
 | `--success` (approval only) | `#4F7A6B` | `#6FA08D` |
 | `--border` / `--input` | `#D9D2C3` | `#28433C` |
+| `--pine` (stats band / photo frame) | `#17352B` | `#0C1D17` |
+| `--pine-foreground` | `#F3ECDC` | `#EDE7DA` |
 
 - Typography variety comes from Vazirmatn weights only (400 body, 500–600 headings/stats) — no second font (stack lock in AGENTS.md §1).
 - All user-facing numbers use Persian digits **with the Persian thousands separator «٬»** via `formatNumberFa()` / `formatCurrencyIRT()` in `lib/format.ts` — never `toLocaleString("fa-IR")` ad hoc in components.
@@ -44,9 +46,9 @@ Token table (implemented in `globals.css`):
 
 ## 5. Page-level design intent
 
-**Home (`/`)** — single scrolling page, sections in order: Profile hero (photo, name, title, years, insured count, satisfaction score) → Needs Calculator (interactive, shows result inline, CTA to submit lead) → FAQ preview (3–4 top questions + "see all" link to `/faq`) → «معرفی به دوستان» block: referred visitors see who introduced them and can clear it; direct visitors who are insured can request their own introduction link → Footer (contact, WhatsApp float button persists across whole page).
+**Home (`/`)** — single scrolling page (redesign approved 2026-12-26): two-column hero (kicker name·title·years, large headline, bio, primary CTA to `#calculator` + ghost digital-card CTA; agent photo large rounded with floating satisfaction chip, SealMark fallback when photo is the placeholder) → dark pine stats band with count-up (insured, years, satisfaction; reduced-motion safe, tabular numbers) → Needs Discovery form (animated progress bar, live estimate while typing, privacy line with shield, sticky mobile CTA) → «معرفی به دوستان» prominent band → FAQ preview → Footer. Sections reveal subtly on scroll (IntersectionObserver, reduced-motion safe). Bronze is reserved for the primary CTA and key numbers; pine green is the structural color.
 
-**Site header (public pages)** — right cluster next to the theme toggle: a lock icon button linking to `/admin/dashboard` (server redirects to `/admin/login` when unauthenticated). This is the single management entry point; no visible "admin" text link anywhere on public pages.
+**Site header (public pages)** — sticky, translucent, blurred. Desktop: name, nav (خانه، کارت دیجیتال، پرسش‌های پرتکرار), theme toggle, «مشاوره رایگان» CTA scrolling to the calculator. No admin lock icon on public pages — admin is reached by direct `/admin` path only. Mobile: no hamburger; a bottom navigation bar (خانه، کارت دیجیتال، raised center call button, پرسش‌ها، واتساپ) with safe-area padding, hidden on `/card`, `/admin`, `/r`, `/ref`.
 
 **Digital Card (`/card`)** — deliberately minimal, mobile-first, no navigation chrome: photo, name, title, one-line bio, "Add to Contacts" (triggers `/api/vcard` download), WhatsApp button, QR of the card's own URL for further sharing. This is the page a QR scan lands on — it must render meaningfully in under 1s on a mid-range Android phone.
 

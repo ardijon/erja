@@ -31,8 +31,8 @@ export default function ReferralCta({
   if (referredByName) {
     return (
       <section aria-label="معرفی به دوستان">
-        <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-5 text-center">
+        <Card className="border-primary/30 bg-secondary">
+          <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
             <p className="text-sm leading-7">
               با معرفی <span className="font-bold">{referredByName}</span> به این صفحه آمدید.
             </p>
