@@ -11,7 +11,7 @@ A productized, config-driven marketing + lead-gen website for a single life-insu
 - **Utility CSS:** Tailwind CSS 4 — layout, spacing, flex/grid ONLY. Never use Tailwind for colors/typography that belong to design tokens.
 - **Fonts:** Vazirmatn (self-hosted via `next/font/local`), no Google Fonts CDN
 - **Theming:** `next-themes` (class-based dark/light)
-- **DB/ORM:** Prisma 6 + SQLite (`better-sqlite3` file DB) — one file per deployment, no external DB service
+- **DB/ORM:** Prisma 6 + PostgreSQL — one database per deployment
 - **Forms/validation:** `react-hook-form` + `zod`
 - **QR codes:** `qrcode` (server-generated PNG/SVG)
 - **vCard:** generated server-side (`.vcf` route handler), no third-party service

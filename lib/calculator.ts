@@ -37,7 +37,6 @@ export const CALCULATOR_CONSTANTS = {
   YEARS: 10,
   DEPENDENT_ALLOWANCE: 20_000_000,
   MIN_COVER: 10_000_000,
-  MAX_COVER: 1_000_000_000,
 } as const;
 
 export function calculateCoverage(input: CalculatorInput): CalculatorResult {
@@ -76,10 +75,9 @@ export function calculateCoverage(input: CalculatorInput): CalculatorResult {
   let raw = incomeComponent + dependentsComponent + debtComponent;
   raw = Math.round(raw);
 
-  const estimatedCover = Math.max(
-    CALCULATOR_CONSTANTS.MIN_COVER,
-    Math.min(CALCULATOR_CONSTANTS.MAX_COVER, raw),
-  );
+  // No upper cap (owner decision 2026-12-26): the headline must equal the
+  // sum of the breakdown shown to the customer.
+  const estimatedCover = Math.max(CALCULATOR_CONSTANTS.MIN_COVER, raw);
 
   return {
     estimatedCover,
