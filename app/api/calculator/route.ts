@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { calculateCoverage, calculateGap } from "@/lib/calculator";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,9 @@ const calculatorSchema = z.object({
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   cleanupIfNeeded();
   const ip = getClientIp(request);
   if (!rateLimit(`calc:${ip}`, 20, 60 * 1000)) {

@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
 import { env } from "@/lib/env";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +21,9 @@ function parseWidth(raw: string | null): number {
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   cleanupIfNeeded();
   const ip = getClientIp(req);
   if (!rateLimit(`qr:${ip}`, 30, 60 * 1000)) {

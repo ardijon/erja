@@ -4,6 +4,7 @@ import { calculateGap, type GapAnalysisInput } from "@/lib/calculator";
 import { moneyFromDb, serializeLeadMoney } from "@/lib/money";
 import { prisma } from "@/lib/db";
 import { verifyReportToken } from "@/lib/report-token";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   const { id } = await params;
 
   // گزارش اطلاعات مالی دارد؛ فقط با توکن امضاشده. پاسخ ۴۰۴ است تا وجود

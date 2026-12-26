@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 
@@ -7,6 +8,8 @@ import { SiteHeader } from "@/components/shared/SiteHeader";
 import { SiteFooter } from "@/components/shared/SiteFooter";
 import { ContactDock } from "@/components/shared/ContactDock";
 import { getSiteContent } from "@/lib/site-content";
+import { licenseBlockedReason } from "@/lib/license";
+import { LicenseBlocked } from "@/components/shared/LicenseBlocked";
 
 const vazirmatn = localFont({
   src: [{ path: "../public/fonts/Vazirmatn-Variable.woff2", style: "normal" }],
@@ -30,10 +33,20 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const content = await getSiteContent();
 
+  // انسداد لایسنس: صفحات عمومی بسته می‌شوند، ولی /admin برای تمدید باز می‌ماند.
+  const pathname = (await headers()).get("x-pathname") ?? "";
+  const blockedReason = pathname.startsWith("/admin") ? null : licenseBlockedReason();
+
   return (
     <html lang="fa" dir="rtl" className={vazirmatn.variable} suppressHydrationWarning>
       <body className="font-sans bg-background text-foreground min-h-dvh flex flex-col antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+          {blockedReason ? (
+            <main className="flex-1">
+              <LicenseBlocked reason={blockedReason} />
+            </main>
+          ) : (
+            <>
           <SiteHeader siteName={content.name} />
           <main className="flex-1">{children}</main>
           <ContactDock
@@ -54,6 +67,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             name={content.name}
             title={content.title}
           />
+            </>
+          )}
         </ThemeProvider>
       </body>
     </html>

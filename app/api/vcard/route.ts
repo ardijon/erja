@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { buildVCard } from "@/lib/vcard";
 import { getSiteContent } from "@/lib/site-content";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   try {
     const content = await getSiteContent();
     const vcf = buildVCard({

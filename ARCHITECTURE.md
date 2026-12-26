@@ -134,7 +134,7 @@ Notes:
 
 ## 5. Open / deferred decisions
 - **Referral reward mechanism:** not implemented in code. Any cash/discount reward for referrals must be cleared with بیمه مرکزی and the underlying insurer first (legal note in the client's own proposal doc); code only tracks attribution and counts.
-- **Multi-client scaling:** for now, one deployment = one client, one `content/client.config.ts`, one SQLite file, one domain. If/when 5+ client sites exist, revisit whether a single multi-tenant deployment (like Rahyar's RLS pattern) is worth the added complexity — do not build that now.
+- **Multi-client scaling:** for now, one deployment = one client, one `content/client.config.ts`, one PostgreSQL database, one domain. If/when 5+ client sites exist, revisit whether a single multi-tenant deployment (like Rahyar's RLS pattern) is worth the added complexity — do not build that now.
 
 ## 6. «معرفی به دوستان» (current referral flow, 2026-12-26)
 
@@ -161,3 +161,20 @@ Three roles, always named separately in UI copy: **agent** (نماینده),
    is who introduced that lead. They are different relations — a lead must
    never become its own referrer. Referrer statistics stay in the dashboard
    and are never sent to the referrer.
+
+## 7. Deployment & offline license (2026-12-26)
+
+- **No Railway/Vercel.** Self-hosted Docker: `docker-compose.yml` runs
+  `app` (Next.js, host port `APP_PORT`, default 3100) + `db`
+  (PostgreSQL 16); volumes `pgdata` and `app-uploads`. The app container
+  runs `prisma migrate deploy` on start. On the owner's server Erja sits
+  beside Rahyar as a separate service with its own database — hosting
+  together is not a product/data connection.
+- **Offline license** (`lib/license.ts`): domain-bound HMAC key, enforced
+  only with `LICENSE_ENFORCE=1` (owner deployment stays open). When
+  blocked, public pages render `LicenseBlocked` and public APIs return
+  403, but `/admin` stays reachable for renewal; the dashboard shows
+  `LicenseStatusCard`. Seller scripts: `scripts/make-license.mjs`,
+  `scripts/new-customer.mjs`, `scripts/setup.mjs`. Honest limit: the
+  HMAC secret must live on the customer server to verify, so a technical
+  customer can forge keys — deterrent/renewal reminder, not strong DRM.

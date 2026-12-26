@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { normalizeIranianMobile } from "@/lib/phone";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,9 @@ const schema = z.object({
  * درخواست در داشبورد نماینده می‌نشیند تا او تأیید کند و پیام آماده را بفرستد.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   cleanupIfNeeded();
   const ip = getClientIp(request);
   if (!rateLimit(`referral-request:${ip}`, 5, 10 * 60 * 1000)) {

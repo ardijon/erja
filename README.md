@@ -29,8 +29,36 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## استقرار (Docker — بدون Railway)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+ارجا روی سرور خود مالک (کنار رهیار، با سرویس و دیتابیس جدا) یا سرور مشتری
+با لایسنس اجرا می‌شود. Railway/Vercel استفاده نمی‌شود.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+cp .env.example .env   # مقادیر واقعی را پر کنید (POSTGRES_PASSWORD و رمزها)
+docker compose up -d --build
+```
+
+- سرویس `db`: PostgreSQL 16 با Volume `pgdata`
+- سرویس `app`: Next.js، پورت میزبان `APP_PORT` (پیش‌فرض 3100)،
+  مایگریشن‌ها هنگام شروع با `prisma migrate deploy` اعمال می‌شوند
+- عکس‌های آپلودشده در Volume `app-uploads` می‌مانند
+- به‌روزرسانی: `git pull && docker compose up -d --build` (داده‌ها حفظ می‌شوند)
+
+## لایسنس آفلاین (فروش به نماینده دیگر)
+
+کلید دامنه‌دار با امضای HMAC، بدون نیاز به اینترنت. فقط با
+`LICENSE_ENFORCE=1` فعال می‌شود؛ استقرار خود مالک بدون آن باز است.
+هنگام انسداد، صفحات عمومی و APIهای عمومی بسته‌اند ولی `/admin` برای
+تمدید باز می‌ماند و وضعیت لایسنس بالای داشبورد دیده می‌شود.
+
+```bash
+# روی سیستم فروشنده — راز فقط از env خوانده می‌شود، هرگز در آرگومان:
+SELLER_LICENSING_SECRET=<secret> pnpm license:make -- --domain example.ir --customer "نام مشتری" --days 365
+# پرونده کامل مشتری (env آماده + رمز ادمین یک‌بارمصرف):
+SELLER_LICENSING_SECRET=<secret> pnpm customer:new -- --domain example.ir --customer "نام مشتری" --days 365
+```
+
+⚠ محدودیت امنیتی: بررسی امضا به `LICENSING_SECRET` روی سرور مشتری نیاز
+دارد، پس مشتری فنی می‌تواند کلید جعلی بسازد. این لایسنس بازدارنده و
+یادآور تمدید است، نه DRM قوی.

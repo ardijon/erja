@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { submitRating } from "@/lib/rating";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,9 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   cleanupIfNeeded();
   const ip = getClientIp(request);
   if (!rateLimit(`rate:${ip}`, 10, 60 * 60 * 1000)) {

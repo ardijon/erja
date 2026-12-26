@@ -6,6 +6,12 @@ const envSchema = z.object({
   WHATSAPP_NUMBER: z.string().min(1, "WHATSAPP_NUMBER is required"),
   SITE_DOMAIN: z.string().min(1, "SITE_DOMAIN is required"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 chars"),
+  // لایسنس آفلاین (اختیاری) — فقط با LICENSE_ENFORCE=1 فعال می‌شود؛
+  // استقرار خود مالک بدون این‌ها باز است.
+  LICENSE_ENFORCE: z.string().optional(),
+  LICENSE_KEY: z.string().optional(),
+  LICENSING_SECRET: z.string().optional(),
+  LICENSE_SUPPORT_URL: z.string().optional(),
   NODE_ENV: z
     .enum(["development", "production", "test"])
     .default("development"),
@@ -26,6 +32,10 @@ function loadEnv(): Env {
       WHATSAPP_NUMBER: (process.env.WHATSAPP_NUMBER as string) ?? "",
       SITE_DOMAIN: (process.env.SITE_DOMAIN as string) ?? "",
       SESSION_SECRET: (process.env.SESSION_SECRET as string) ?? "0".repeat(32),
+      LICENSE_ENFORCE: process.env.LICENSE_ENFORCE,
+      LICENSE_KEY: process.env.LICENSE_KEY,
+      LICENSING_SECRET: process.env.LICENSING_SECRET,
+      LICENSE_SUPPORT_URL: process.env.LICENSE_SUPPORT_URL,
       NODE_ENV: (process.env.NODE_ENV as Env["NODE_ENV"]) ?? "development",
     } as Env;
   }

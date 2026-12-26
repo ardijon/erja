@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { logReferralClick, setReferralCookieLastTouch } from "@/lib/referral";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,9 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ code: string }> },
 ): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   cleanupIfNeeded();
   const ip = getClientIp(request);
   if (!rateLimit(`ref-api:${ip}`, 60, 60 * 1000)) {

@@ -1,0 +1,55 @@
+# استقرار تک‌مستأجره ارجا: سرور خود مالک (کنار رهیار، ولی سرویس و دیتابیس جدا)
+# یا سرور مشتری با لایسنس. Railway استفاده نمی‌شود.
+# داده‌ها در Volumeها می‌مانند؛ به‌روزرسانی ایمیج هیچ‌چیز را پاک نمی‌کند:
+#   - pgdata      → دیتابیس PostgreSQL
+#   - app-uploads → عکس‌های آپلودشده (/app/public/uploads)
+#
+# اجرا:  cp .env.example .env  (مقادیر واقعی را پر کنید)  →  docker compose up -d --build
+# پورت میزبان با APP_PORT در .env عوض می‌شود (پیش‌فرض 3100 تا با رهیار تداخل نکند).
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: erja-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-erja}
+      POSTGRES_USER: ${POSTGRES_USER:-erja}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD را در .env تنظیم کنید}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-erja} -d $${POSTGRES_DB:-erja}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    image: erja:latest
+    container_name: erja-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3100}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: "production"
+      # داخل شبکه compose، دیتابیس با نام سرویس db در دسترس است؛
+      # DATABASE_URL فایل .env (برای اجرای محلی) اینجا بازنویسی می‌شود.
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-erja}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-erja}?schema=public"
+    volumes:
+      - app-uploads:/app/public/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+volumes:
+  pgdata:
+  app-uploads:

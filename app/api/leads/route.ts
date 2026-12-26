@@ -9,6 +9,7 @@ import { getReferralCode } from "@/lib/referral";
 import { normalizePhoneDigits } from "@/lib/whatsapp";
 import { toEnglishDigits } from "@/lib/format";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
+import { licenseBlockedReason } from "@/lib/license";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,6 +59,9 @@ const leadsSchema = z.object({
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
+  if (licenseBlockedReason()) {
+    return NextResponse.json({ error: "license-blocked" }, { status: 403 });
+  }
   cleanupIfNeeded();
   const ip = getClientIp(request);
   if (!rateLimit(`leads:${ip}`, 10, 10 * 60 * 1000)) {
