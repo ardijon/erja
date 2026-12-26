@@ -55,6 +55,7 @@ const eslintConfig = defineConfig([
       "postcss.config.mjs",
       "vitest.config.*",
       "prisma/seed.ts",
+      "scripts/*.mjs",
     ],
     rules: {
       "no-restricted-syntax": "off",

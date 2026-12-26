@@ -61,10 +61,6 @@ export function ContactDock({
     timeoutRef.current = setTimeout(() => setOpen(false), 200);
   }, []);
 
-  const cancelClose = React.useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-  }, []);
-
   React.useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
