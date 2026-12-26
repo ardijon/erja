@@ -1,5 +1,5 @@
 import FaqSection from "@/components/home/FaqSection";
-import NeedsCalculatorForm from "@/components/home/NeedsCalculatorForm";
+import NeedsDiscoveryForm from "@/components/home/NeedsDiscoveryForm";
 import ProfileHero from "@/components/home/ProfileHero";
 import ReferralCta from "@/components/home/ReferralCta";
 import { cookies } from "next/headers";
@@ -46,7 +46,7 @@ export default async function Home() {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-8 px-4 py-8">
       <ProfileHero content={content} />
-      <NeedsCalculatorForm title={content.calculatorTitle} description={content.calculatorDesc} />
+      <NeedsDiscoveryForm title={content.calculatorTitle} description={content.calculatorDesc} />
       <FaqSection items={faqItems} title={content.faqPreviewTitle} />
       <ReferralCta
         title={content.referralTitle}

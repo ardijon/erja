@@ -73,10 +73,15 @@ model Lead {
   id             String    @id @default(cuid())
   name           String
   phone          String
-  monthlyIncome  Int?
+  monthlyIncome  BigInt?
   dependents     Int?
-  debt           Int?
-  estimatedCover Int?
+  debt           BigInt?
+  estimatedCover BigInt?
+  /// فیلدهای کشف نیاز و شکاف پوشش (گزارش شکاف پوشش)
+  currentCoverage BigInt?
+  savings         BigInt?
+  annualExpenses  BigInt?
+  goalDescription String?
   message        String?
   referrerId     String?
   referrer       Referrer? @relation("LeadReferrer", fields: [referrerId], references: [id], onDelete: SetNull)

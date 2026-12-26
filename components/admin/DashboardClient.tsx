@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileCheck2, Pencil, Trash2, X, ArrowRight } from "lucide-react";
+import { FileCheck2, FileText, Pencil, Trash2, X, ArrowRight } from "lucide-react";
 
 import { Star } from "lucide-react";
 
@@ -99,6 +99,7 @@ interface LeadEntry {
   referrerDisplayName: string | null;
   status: string;
   policyNumber: string | null;
+  reportPath: string | null;
   createdAt: string;
 }
 
@@ -1092,6 +1093,20 @@ export function DashboardClient() {
                                   >
                                     <FileCheck2 className="size-4" aria-hidden />
                                   </Button>
+                                  {l.reportPath ? (
+                                    <Button
+                                      asChild
+                                      variant="ghost"
+                                      size="sm"
+                                      className="px-2"
+                                      aria-label={`گزارش شکاف پوشش ${l.name}`}
+                                      title="گزارش شکاف پوشش"
+                                    >
+                                      <a href={l.reportPath} target="_blank" rel="noreferrer">
+                                        <FileText className="size-4" aria-hidden />
+                                      </a>
+                                    </Button>
+                                  ) : null}
                                   <Button
                                     variant="ghost"
                                     size="sm"

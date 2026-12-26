@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { calculateCoverage } from "@/lib/calculator";
+import { calculateCoverage, calculateGap } from "@/lib/calculator";
+import { moneyToDb, serializeLeadMoney } from "@/lib/money";
+import { reportPath } from "@/lib/report-token";
 import { prisma } from "@/lib/db";
 import { getReferralCode } from "@/lib/referral";
 import { normalizePhoneDigits } from "@/lib/whatsapp";
@@ -18,6 +20,7 @@ const leadsSchema = z.object({
     .number()
     .int()
     .nonnegative()
+    .max(1e12)
     .finite()
     .optional()
     .nullable(),
@@ -32,6 +35,7 @@ const leadsSchema = z.object({
     .number()
     .int()
     .nonnegative()
+    .max(1e12)
     .finite()
     .optional()
     .nullable(),
@@ -39,9 +43,15 @@ const leadsSchema = z.object({
     .number()
     .int()
     .nonnegative()
+    .max(1e12)
     .finite()
     .optional()
     .nullable(),
+  // فیلدهای کشف نیاز و شکاف پوشش (اختیاری)
+  currentCoverage: z.number().int().nonnegative().max(1e12).finite().optional().nullable(),
+  savings: z.number().int().nonnegative().max(1e12).finite().optional().nullable(),
+  annualExpenses: z.number().int().nonnegative().max(1e12).finite().optional().nullable(),
+  goalDescription: z.string().trim().max(500, "goalDescription too long").optional().nullable(),
   message: z.string().trim().max(2000, "message too long").optional().nullable(),
   // Deprecated: client-provided referrerCode is ignored for security — attribution is via signed httpOnly cookie only
   referrerCode: z.string().trim().max(100).optional().nullable(),
@@ -69,7 +79,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const { name, phone, monthlyIncome, dependents, debt, message } = parsed.data;
+  const { name, phone, monthlyIncome, dependents, debt, message, currentCoverage, savings, annualExpenses, goalDescription } = parsed.data;
 
   // --- Phone normalization & validation (Persian digits -> ASCII, strip separators) ---
   const rawPhoneAscii = toEnglishDigits(phone).trim();
@@ -97,23 +107,21 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   // --- estimatedCover: never trust client value — recompute server-side if inputs provided ---
+  const hasGapFields =
+    currentCoverage != null || savings != null || annualExpenses != null || goalDescription != null;
   let serverEstimatedCover: number | null = null;
-  if (
-    typeof monthlyIncome === "number" &&
-    typeof dependents === "number" &&
-    typeof debt === "number"
-  ) {
+  if (typeof monthlyIncome === "number" && typeof dependents === "number") {
     try {
-      const calc = calculateCoverage({ monthlyIncome, dependents, debt: debt ?? 0 });
-      serverEstimatedCover = calc.estimatedCover;
-    } catch {
-      // Invalid calc inputs -> ignore cover, store null (inputs already validated by zod)
-      serverEstimatedCover = null;
-    }
-  } else if (typeof monthlyIncome === "number" && typeof dependents === "number") {
-    try {
-      const calc = calculateCoverage({ monthlyIncome, dependents, debt: debt ?? 0 });
-      serverEstimatedCover = calc.estimatedCover;
+      serverEstimatedCover = hasGapFields
+        ? calculateGap({
+            monthlyIncome,
+            dependents,
+            debt: debt ?? 0,
+            currentCoverage: currentCoverage ?? 0,
+            savings: savings ?? 0,
+            annualExpenses: annualExpenses ?? 0,
+          }).estimatedCover
+        : calculateCoverage({ monthlyIncome, dependents, debt: debt ?? 0 }).estimatedCover;
     } catch {
       serverEstimatedCover = null;
     }
@@ -124,16 +132,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       data: {
         name: name.trim(),
         phone: normalizedDigits,
-        monthlyIncome: monthlyIncome ?? null,
+        monthlyIncome: moneyToDb(monthlyIncome),
         dependents: dependents ?? null,
-        debt: debt ?? null,
-        estimatedCover: serverEstimatedCover,
+        debt: moneyToDb(debt),
+        estimatedCover: moneyToDb(serverEstimatedCover),
+        currentCoverage: moneyToDb(currentCoverage),
+        savings: moneyToDb(savings),
+        annualExpenses: moneyToDb(annualExpenses),
+        goalDescription: goalDescription?.trim() || null,
         message: message?.trim() || null,
         referrerId,
       },
     });
 
-    return NextResponse.json({ success: true, lead }, { status: 201 });
+    return NextResponse.json(
+      { success: true, lead: serializeLeadMoney(lead), reportPath: hasGapFields ? reportPath(lead.id) : null },
+      { status: 201 },
+    );
   } catch (err) {
     const messageText = err instanceof Error ? err.message : "Failed to create lead";
     return NextResponse.json({ error: messageText }, { status: 500 });

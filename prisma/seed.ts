@@ -68,7 +68,7 @@ async function main() {
       phone: "09123456789",
       message: "این یک سرنخ نمونه برای تست داشبورد است.",
       referrerId: referrer.id,
-      estimatedCover: 500_000_000,
+      estimatedCover: BigInt(500_000_000),
       status: "new",
     },
   });

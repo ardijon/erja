@@ -42,7 +42,7 @@ ardalan-agent-site/
 ├── lib/
 │   ├── env.ts                       # zod-validated env, only place process.env is read
 │   ├── db.ts                        # Prisma client singleton
-│   ├── calculator.ts                # coverage-need formula (pure function)
+│   ├── calculator.ts                # coverage-need + coverage-gap formulas (pure functions, no upper cap)
 │   ├── referral.ts                  # cookie attribution logic
 │   ├── vcard.ts                     # vCard string builder
 │   ├── auth.ts                      # admin session (sign/verify cookie, bcrypt compare)
@@ -117,7 +117,9 @@ Notes:
 | `/admin/login` | page | Password login |
 | `/admin/dashboard` | page | Leaderboard + leads table (session-protected) |
 | `POST /api/leads` | route | Create lead (consultation form) |
-| `POST /api/calculator` | route | Pure calc, returns estimate (no DB write) |
+| `POST /api/calculator` | route | Pure calc, returns estimate; with gap fields (currentCoverage/savings/annualExpenses) returns coverage-gap result (no DB write) |
+| `/report/[id]?token=…` | page | Coverage-gap report (گزارش شکاف پوشش); HMAC-signed token required (`lib/report-token.ts`), 404 without it |
+| `GET /api/report/[id]?token=…` | route | Same report as JSON; signed token required |
 | `GET /api/vcard` | route | Returns `.vcf` |
 | `GET /api/qr` | route | Returns QR image for a given URL |
 | `GET /api/referral/[code]` | route | Logs click, sets signed cookie |

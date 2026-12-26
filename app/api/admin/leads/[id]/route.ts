@@ -5,6 +5,7 @@ import { getAuthToken, verifySession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { LEAD_STATUSES, normalizeStatus } from "@/lib/lead-status";
 import { normalizeIranianMobile } from "@/lib/phone";
+import { moneyToDb, serializeLeadMoney } from "@/lib/money";
 import { generateUniqueReferralCode } from "@/lib/referral-codes";
 
 export const runtime = "nodejs";
@@ -63,6 +64,12 @@ export async function PATCH(
     // وضعیت‌های قدیمی (contacted/closed) را به چرخه جدید نگاشت می‌کنیم
     const nextStatus: string = data.status ?? normalizeStatus(existing.status);
     const updateData: Record<string, unknown> = { ...data };
+    // مبالغ در دیتابیس BigInt‌اند؛ ورودی JSON عدد است
+    for (const field of ["monthlyIncome", "debt", "estimatedCover"] as const) {
+      if (field in updateData) {
+        updateData[field] = moneyToDb(data[field]);
+      }
+    }
     type ReferrerPrompt = { code: string; displayName: string; phone: string | null };
     let createdReferrer: ReferrerPrompt | null = null;
     let thankReferrer: ReferrerPrompt | null = null;
@@ -128,7 +135,7 @@ export async function PATCH(
 
     const updated = await prisma.lead.update({ where: { id }, data: updateData });
     return NextResponse.json(
-      { success: true, lead: updated, createdReferrer, thankReferrer },
+      { success: true, lead: serializeLeadMoney(updated), createdReferrer, thankReferrer },
       { status: 200 },
     );
   } catch (err) {

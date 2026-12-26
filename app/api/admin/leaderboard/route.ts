@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 
 import { getAuthToken, purgeExpiredSessions, verifySession } from "@/lib/auth";
+import { reportPath } from "@/lib/report-token";
 import { prisma } from "@/lib/db";
 import { buildReferralBaseUrl } from "@/lib/referral-codes";
+import { moneyFromDb } from "@/lib/money";
 import { computeRatingSummary, findActiveTokenForReferrer } from "@/lib/rating";
 
 export const runtime = "nodejs";
@@ -80,16 +82,20 @@ export async function GET(): Promise<NextResponse> {
       id: l.id,
       name: l.name,
       phone: l.phone,
-      monthlyIncome: l.monthlyIncome,
+      monthlyIncome: moneyFromDb(l.monthlyIncome),
       dependents: l.dependents,
-      debt: l.debt,
-      estimatedCover: l.estimatedCover,
+      debt: moneyFromDb(l.debt),
+      estimatedCover: moneyFromDb(l.estimatedCover),
       message: l.message,
       referrerId: l.referrerId,
       referrerCode: l.referrer?.code ?? null,
       referrerDisplayName: l.referrer?.displayName ?? null,
       status: l.status,
       policyNumber: l.policyNumber,
+      reportPath:
+        l.currentCoverage != null || l.savings != null || l.annualExpenses != null || l.goalDescription != null
+          ? reportPath(l.id)
+          : null,
       createdAt: l.createdAt.toISOString(),
     }));
 

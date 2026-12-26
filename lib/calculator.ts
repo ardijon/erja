@@ -89,3 +89,77 @@ export function calculateCoverage(input: CalculatorInput): CalculatorResult {
     meta: { formulaVersion: "v2-2026-08-irt" },
   };
 }
+
+// ─── فرمول شکاف پوشش (گزارش شکاف پوشش) ─────────────────────────────
+export interface GapAnalysisInput {
+  monthlyIncome: number;
+  dependents: number;
+  debt: number;
+  currentCoverage: number; // پوشش بیمه فعلی (تومان)
+  savings: number; // پس‌انداز (تومان)
+  annualExpenses: number; // هزینه سالانه زندگی (تومان) — اگر 0 باشد از درآمد محاسبه می‌شود
+}
+
+export interface GapAnalysisResult {
+  coverageGap: number; // شکاف پوشش (تومان)؛ می‌تواند منفی باشد یعنی پوشش فعلی کافی است
+  estimatedCover: number; // پوشش پیشنهادی
+  breakdown: {
+    annualNeed: number; // هزینه سالانه مبنا
+    currentCoverage: number;
+    savings: number;
+    debt: number;
+    dependentAllowance: number;
+  };
+  meta: { formulaVersion: "v3-2026-09-gap" };
+}
+
+/**
+ * MIGRATION NOTE (v2 → v3, 2026-09, ported 2026-12-26): فرمول شکاف پوشش.
+ * (هزینه سالانه × ۱۰) + سهم وابستگان + بدهی - پوشش فعلی - پس‌انداز = شکاف
+ * اگر هزینه سالانه صفر باشد، درآمد ماهانه × ۱۲ مبناست.
+ * سقف بالا ندارد (تصمیم مالک 2026-12-26) تا عدد اصلی با جمع جزئیات برابر باشد؛
+ * فقط حداقل پوشش اعمال می‌شود.
+ */
+export function calculateGap(input: GapAnalysisInput): GapAnalysisResult {
+  const values = [
+    input.monthlyIncome,
+    input.dependents,
+    input.debt,
+    input.currentCoverage,
+    input.savings,
+    input.annualExpenses,
+  ];
+  if (values.some((v) => typeof v !== "number" || !Number.isFinite(v))) {
+    throw new RangeError("GapAnalysis: all inputs must be finite numbers");
+  }
+  if (values.some((v) => v < 0)) {
+    throw new RangeError("GapAnalysis: inputs must be >= 0");
+  }
+  if (!Number.isInteger(input.dependents) || input.dependents > 20) {
+    throw new RangeError("GapAnalysis: dependents must be integer 0-20");
+  }
+
+  const annualNeed = input.annualExpenses > 0 ? input.annualExpenses : input.monthlyIncome * 12;
+  const dependentAllowance = input.dependents * CALCULATOR_CONSTANTS.DEPENDENT_ALLOWANCE;
+  const coverageGap = Math.round(
+    annualNeed * CALCULATOR_CONSTANTS.YEARS +
+      dependentAllowance +
+      input.debt -
+      input.currentCoverage -
+      input.savings,
+  );
+  const estimatedCover = Math.max(CALCULATOR_CONSTANTS.MIN_COVER, coverageGap);
+
+  return {
+    coverageGap,
+    estimatedCover,
+    breakdown: {
+      annualNeed,
+      currentCoverage: input.currentCoverage,
+      savings: input.savings,
+      debt: input.debt,
+      dependentAllowance,
+    },
+    meta: { formulaVersion: "v3-2026-09-gap" },
+  };
+}

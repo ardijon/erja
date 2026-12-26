@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { calculateCoverage } from "@/lib/calculator";
+import { calculateCoverage, calculateGap } from "@/lib/calculator";
 import { cleanupIfNeeded, getClientIp, rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -12,6 +12,7 @@ const calculatorSchema = z.object({
     .number({ error: "monthlyIncome must be a number" })
     .int("monthlyIncome must be an integer")
     .nonnegative("monthlyIncome must be >= 0")
+    .max(1e12)
     .finite(),
   dependents: z
     .number({ error: "dependents must be a number" })
@@ -22,9 +23,14 @@ const calculatorSchema = z.object({
     .number({ error: "debt must be a number" })
     .int("debt must be an integer")
     .nonnegative("debt must be >= 0")
+    .max(1e12)
     .finite()
     .optional()
     .default(0),
+  // فیلدهای شکاف پوشش — اگر هر کدام بیاید، محاسبه شکاف انجام می‌شود
+  currentCoverage: z.number().int().nonnegative().max(1e12).finite().optional(),
+  savings: z.number().int().nonnegative().max(1e12).finite().optional(),
+  annualExpenses: z.number().int().nonnegative().max(1e12).finite().optional(),
 });
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -50,7 +56,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const result = calculateCoverage(parsed.data);
+    const { currentCoverage, savings, annualExpenses, ...base } = parsed.data;
+    const hasGapFields =
+      currentCoverage !== undefined || savings !== undefined || annualExpenses !== undefined;
+    const result = hasGapFields
+      ? calculateGap({
+          ...base,
+          currentCoverage: currentCoverage ?? 0,
+          savings: savings ?? 0,
+          annualExpenses: annualExpenses ?? 0,
+        })
+      : calculateCoverage(base);
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Calculation failed";
